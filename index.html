@@ -1935,8 +1935,11 @@
     // 5B. DENSE SURROUNDING ALPINE FOREST BORDER (Encloses all open valley edges!)
     // =========================================================================
     function buildSurroundingAlpineForest() {
-      // 1. Tight outer forest floor apron ending RIGHT under the outer treeline (no empty green slab past the trees!)
-      const skirtMat = new THREE.MeshStandardMaterial({ color: '#466a2e', roughness: 0.96, metalness: 0.0 });
+      // 1. Tight outer forest floor apron ending RIGHT under the outer treeline (seamlessly matching clean meadow grass!)
+      const apronTex = makePaintedFoliageMat('#507b32', '#64913c', '#3c6125', 808);
+      apronTex.map.repeat.set(16, 6);
+      apronTex.bumpMap.repeat.set(16, 6);
+      const skirtMat = apronTex;
       const apronPanels = [
         { w: 168, d: 28, x:   0, z:  59 }, // South forest apron (z: 45 .. 73, covered by trees!)
         { w: 168, d: 18, x:   0, z: -54 }, // North behind cliffs (z: -63 .. -45)
@@ -1961,87 +1964,84 @@
       const sCreek = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 28), extWaterMat);
       sCreek.rotation.x = -Math.PI / 2; sCreek.position.set(-28.5, 3.86, 59); scene.add(sCreek);
 
-      // 2. Dense Multi-Layered Ring of 460+ Instanced 3D Alpine Spruces & Golden Larches!
+      // 2. UNIFIED 4-TIER ALPINE TREES matching the EXACT geometry & hand-painted materials of ALL interior GLB trees!
       const rand = seededRand(9901);
       const spots = [];
 
-      // South forest wall (z in [43.8 .. 72], x in [-84 .. 84])
+      // South forest wall (z in [43.8 .. 71], x in [-84 .. 84])
       for (let i = 0; i < 210; i++) {
         const x = -84 + rand() * 168;
-        const z = 44.2 + Math.pow(rand(), 0.85) * 26.0;
-        if (Math.abs(x - (-28.5)) < 2.8 && z < 56) continue; // Keep south creek channel clear
-        spots.push({ x, z, sc: 0.95 + rand() * 0.72, larch: rand() < 0.24 });
+        const z = 44.2 + Math.pow(rand(), 0.85) * 25.0;
+        if (Math.abs(x - (-28.5)) < 2.8 && z < 56) continue;
+        spots.push({ x, z, sc: 0.82 + rand() * 0.44, sy: 0.92 + rand() * 0.22, larch: rand() < 0.22 });
       }
-      // West forest wall (x in [-84 .. -57.8], z in [-44 .. 46])
+      // West forest wall (x in [-83 .. -57.8], z in [-44 .. 46])
       for (let i = 0; i < 130; i++) {
-        const x = -58.0 - Math.pow(rand(), 0.85) * 25.0;
+        const x = -58.0 - Math.pow(rand(), 0.85) * 24.0;
         const z = -43.0 + rand() * 88.0;
-        if (Math.abs(z - (-21.8)) < 5.2) continue; // Keep west river channel clear
-        spots.push({ x, z, sc: 0.95 + rand() * 0.75, larch: rand() < 0.22 });
+        if (Math.abs(z - (-21.8)) < 5.2) continue;
+        spots.push({ x, z, sc: 0.82 + rand() * 0.44, sy: 0.92 + rand() * 0.22, larch: rand() < 0.20 });
       }
-      // East forest wall (x in [57.8 .. 84], z in [-44 .. 46])
+      // East forest wall (x in [57.8 .. 83], z in [-44 .. 46])
       for (let i = 0; i < 130; i++) {
-        const x = 58.0 + Math.pow(rand(), 0.85) * 25.0;
+        const x = 58.0 + Math.pow(rand(), 0.85) * 24.0;
         const z = -43.0 + rand() * 88.0;
-        if (Math.abs(z - (-12.2)) < 5.2) continue; // Keep east river channel clear
-        spots.push({ x, z, sc: 0.95 + rand() * 0.75, larch: rand() < 0.22 });
+        if (Math.abs(z - (-12.2)) < 5.2) continue;
+        spots.push({ x, z, sc: 0.82 + rand() * 0.44, sy: 0.92 + rand() * 0.22, larch: rand() < 0.20 });
       }
-      // Tight front-row inner treeline right along x = ±57.4 and z = +43.8 so the forest wall feels solid!
+      // Tight front-row inner treeline right along x = ±57.4 and z = +43.8
       for (let x = -56; x <= 56; x += 3.2) {
         if (Math.abs(x - (-28.5)) < 3.0) continue;
-        spots.push({ x: x + (rand() - 0.5) * 1.1, z: 43.9 + rand() * 1.2, sc: 0.95 + rand() * 0.45, larch: rand() < 0.22 });
+        spots.push({ x: x + (rand() - 0.5) * 1.1, z: 43.9 + rand() * 1.2, sc: 0.80 + rand() * 0.36, sy: 0.92 + rand() * 0.18, larch: rand() < 0.20 });
       }
       for (let z = -34; z <= 42; z += 3.3) {
         if (Math.abs(z - (-21.8)) > 5.0)
-          spots.push({ x: -57.6 - rand() * 1.2, z: z + (rand() - 0.5) * 1.0, sc: 0.95 + rand() * 0.45, larch: rand() < 0.20 });
+          spots.push({ x: -57.6 - rand() * 1.2, z: z + (rand() - 0.5) * 1.0, sc: 0.80 + rand() * 0.36, sy: 0.92 + rand() * 0.18, larch: rand() < 0.18 });
         if (Math.abs(z - (-12.2)) > 5.0)
-          spots.push({ x:  57.6 + rand() * 1.2, z: z + (rand() - 0.5) * 1.0, sc: 0.95 + rand() * 0.45, larch: rand() < 0.20 });
+          spots.push({ x:  57.6 + rand() * 1.2, z: z + (rand() - 0.5) * 1.0, sc: 0.80 + rand() * 0.36, sy: 0.92 + rand() * 0.18, larch: rand() < 0.18 });
       }
 
       const spruces = spots.filter(s => !s.larch);
       const larches = spots.filter(s => s.larch);
 
-      const trunkGeo = new THREE.CylinderGeometry(0.20, 0.30, 1.8, 6);
-      const tier1Geo = new THREE.ConeGeometry(1.55, 2.2, 7);
-      const tier2Geo = new THREE.ConeGeometry(1.18, 2.0, 7);
-      const tier3Geo = new THREE.ConeGeometry(0.75, 1.6, 7);
-
-      const matSpruceA = new THREE.MeshStandardMaterial({ color: '#1b4724', roughness: 0.88 });
-      const matSpruceB = new THREE.MeshStandardMaterial({ color: '#275e2b', roughness: 0.86 });
-      const matLarchA  = new THREE.MeshStandardMaterial({ color: '#c48f22', roughness: 0.84 });
-      const matLarchB  = new THREE.MeshStandardMaterial({ color: '#a86b18', roughness: 0.84 });
+      // EXACT 4-tier proportions matching Blender's Proto_Spruce_Mesh & Proto_Larch_Mesh 1:1!
+      const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 1.80, 7);
+      const tier1Geo = new THREE.ConeGeometry(1.45, 1.85, 8);
+      const tier2Geo = new THREE.ConeGeometry(1.18, 1.65, 8);
+      const tier3Geo = new THREE.ConeGeometry(0.88, 1.45, 8);
+      const tier4Geo = new THREE.ConeGeometry(0.52, 1.15, 8);
+      [trunkGeo, tier1Geo, tier2Geo, tier3Geo, tier4Geo].forEach(g => ensureTriplanarUVs(g, 2.4));
 
       function buildInstancedTrees(list, mat1, mat2) {
         if (list.length === 0) return;
-        const mTrunk = new THREE.InstancedMesh(trunkGeo, matBark, list.length);
+        const mTrunk = new THREE.InstancedMesh(trunkGeo, UNIFIED_MATS.Mat_Timber, list.length);
         const mT1    = new THREE.InstancedMesh(tier1Geo, mat1, list.length);
         const mT2    = new THREE.InstancedMesh(tier2Geo, mat2, list.length);
         const mT3    = new THREE.InstancedMesh(tier3Geo, mat1, list.length);
+        const mT4    = new THREE.InstancedMesh(tier4Geo, mat2, list.length);
         const dummy  = new THREE.Object3D();
 
         list.forEach((p, idx) => {
-          const baseY = 3.75;
-          const sc = p.sc;
+          const baseY = 3.70;
+          const sc = p.sc, sy = sc * p.sy;
           const ry = (idx * 2.39996) % (Math.PI * 2);
 
-          dummy.position.set(p.x, baseY + 0.8 * sc, p.z);
           dummy.rotation.set(0, ry, 0);
-          dummy.scale.set(sc, sc, sc);
-          dummy.updateMatrix();
-          mTrunk.setMatrixAt(idx, dummy.matrix);
-
-          dummy.position.set(p.x, baseY + 2.0 * sc, p.z); dummy.updateMatrix(); mT1.setMatrixAt(idx, dummy.matrix);
-          dummy.position.set(p.x, baseY + 3.2 * sc, p.z); dummy.updateMatrix(); mT2.setMatrixAt(idx, dummy.matrix);
-          dummy.position.set(p.x, baseY + 4.3 * sc, p.z); dummy.updateMatrix(); mT3.setMatrixAt(idx, dummy.matrix);
+          dummy.scale.set(sc, sy, sc);
+          dummy.position.set(p.x, baseY + 0.75 * sy, p.z); dummy.updateMatrix(); mTrunk.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(p.x, baseY + 1.65 * sy, p.z); dummy.updateMatrix(); mT1.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(p.x, baseY + 2.70 * sy, p.z); dummy.updateMatrix(); mT2.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(p.x, baseY + 3.65 * sy, p.z); dummy.updateMatrix(); mT3.setMatrixAt(idx, dummy.matrix);
+          dummy.position.set(p.x, baseY + 4.45 * sy, p.z); dummy.updateMatrix(); mT4.setMatrixAt(idx, dummy.matrix);
         });
-        [mTrunk, mT1, mT2, mT3].forEach(m => {
+        [mTrunk, mT1, mT2, mT3, mT4].forEach(m => {
           m.castShadow = true; m.receiveShadow = true;
           scene.add(m);
         });
       }
 
-      buildInstancedTrees(spruces, matSpruceA, matSpruceB);
-      buildInstancedTrees(larches, matLarchA, matLarchB);
+      buildInstancedTrees(spruces, UNIFIED_MATS.Mat_Spruce_Dark, UNIFIED_MATS.Mat_Spruce_Mid);
+      buildInstancedTrees(larches, UNIFIED_MATS.Mat_Larch_Gold,  UNIFIED_MATS.Mat_Larch_Amber);
     }
 
     // =========================================================================
@@ -2323,6 +2323,202 @@
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(36, 28);
       return t;
+    }
+
+    // =========================================================================
+    // 5A-BIS. UNIFIED HAND-PAINTED MIRAMAGIA PBR MATERIAL HARMONIZER!
+    //         Gives EVERY Blender GLB mesh crisp triplanar UVs + cohesive
+    //         hand-painted shingles, limestone masonry, stucco, mullion windows
+    //         & alpine foliage matching our Hero Buildings 100%!
+    // =========================================================================
+    function ensureTriplanarUVs(geo, tileSize = 2.2) {
+      if (!geo || !geo.attributes || !geo.attributes.position) return;
+      const pos = geo.attributes.position;
+      if (!geo.attributes.normal) geo.computeVertexNormals();
+      const nor = geo.attributes.normal;
+      const uvs = new Float32Array(pos.count * 2);
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const ax = Math.abs(nor.getX(i)), ay = Math.abs(nor.getY(i)), az = Math.abs(nor.getZ(i));
+        let u, v;
+        if (ay >= ax && ay >= az) { u = x / tileSize; v = z / tileSize; }
+        else if (ax >= ay && ax >= az) { u = z / tileSize; v = y / tileSize; }
+        else { u = x / tileSize; v = y / tileSize; }
+        uvs[i * 2] = u;
+        uvs[i * 2 + 1] = v;
+      }
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.attributes.uv.needsUpdate = true;
+    }
+
+    function makePaintedShingleMat(baseHex, hiHex, darkHex, seed = 501) {
+      const s = 256, cCol = document.createElement('canvas'), cBmp = document.createElement('canvas');
+      cCol.width = cBmp.width = s; cCol.height = cBmp.height = s;
+      const ctx = cCol.getContext('2d'), btx = cBmp.getContext('2d'), rand = seededRand(seed);
+      ctx.fillStyle = baseHex; ctx.fillRect(0, 0, s, s);
+      btx.fillStyle = '#707070'; btx.fillRect(0, 0, s, s);
+      const rows = 10, cols = 8, rh = s / rows, cw = s / cols;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (cw * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          const x = c * cw + off, y = r * rh;
+          const pick = rand();
+          ctx.fillStyle = pick > 0.62 ? hiHex : (pick < 0.28 ? darkHex : baseHex);
+          ctx.globalAlpha = 0.85;
+          ctx.fillRect(x + 1, y + 1, cw - 2, rh - 2);
+          // Warm overlap shadow lip along bottom of each shingle row
+          ctx.fillStyle = darkHex; ctx.globalAlpha = 0.55;
+          ctx.fillRect(x, y + rh - 3, cw, 3);
+          ctx.fillStyle = '#000000'; ctx.globalAlpha = 0.14;
+          ctx.fillRect(x, y, 2, rh);
+          btx.fillStyle = '#c8c8c8'; btx.globalAlpha = 0.7;
+          btx.fillRect(x + 2, y + 2, cw - 4, rh - 5);
+          btx.fillStyle = '#282828'; btx.globalAlpha = 0.85;
+          btx.fillRect(x, y + rh - 3, cw, 3);
+        }
+      }
+      ctx.globalAlpha = 1; btx.globalAlpha = 1;
+      const map = new THREE.CanvasTexture(cCol); map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      const bumpMap = new THREE.CanvasTexture(cBmp); bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.055, roughness: 0.82, metalness: 0.02 });
+    }
+
+    function makePaintedMasonryMat(seed = 610) {
+      const s = 256, cCol = document.createElement('canvas'), cBmp = document.createElement('canvas');
+      cCol.width = cBmp.width = s; cCol.height = cBmp.height = s;
+      const ctx = cCol.getContext('2d'), btx = cBmp.getContext('2d'), rand = seededRand(seed);
+      ctx.fillStyle = '#8b8273'; ctx.fillRect(0, 0, s, s); // Mortar
+      btx.fillStyle = '#303030'; btx.fillRect(0, 0, s, s);
+      const pal = ['#e3d9c5', '#d8ccb4', '#cbbda3', '#bfb197', '#d2c6ae'];
+      const rows = 8, rh = s / rows;
+      for (let r = 0; r < rows; r++) {
+        let x = (r % 2) * -18;
+        while (x < s) {
+          const bw = 28 + Math.floor(rand() * 24);
+          ctx.fillStyle = pal[Math.floor(rand() * pal.length)];
+          ctx.fillRect(x + 2, r * rh + 2, bw - 3, rh - 3);
+          ctx.fillStyle = 'rgba(255,250,235,0.20)';
+          ctx.fillRect(x + 2, r * rh + 2, bw - 3, 4);
+          ctx.fillStyle = 'rgba(60,50,38,0.16)';
+          ctx.fillRect(x + 2, (r + 1) * rh - 4, bw - 3, 3);
+          btx.fillStyle = '#c4c4c4';
+          btx.fillRect(x + 2, r * rh + 2, bw - 3, rh - 3);
+          x += bw;
+        }
+      }
+      // Fine weathered speckle
+      for (let i = 0; i < 400; i++) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,245,0.12)' : 'rgba(55,48,38,0.14)';
+        ctx.fillRect(rand() * s, rand() * s, 3, 3);
+      }
+      const map = new THREE.CanvasTexture(cCol); map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      const bumpMap = new THREE.CanvasTexture(cBmp); bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.06, roughness: 0.88, metalness: 0.0 });
+    }
+
+    function makePaintedFoliageMat(baseHex, hiHex, darkHex, seed = 720) {
+      const s = 256, cCol = document.createElement('canvas'), cBmp = document.createElement('canvas');
+      cCol.width = cBmp.width = s; cCol.height = cBmp.height = s;
+      const ctx = cCol.getContext('2d'), btx = cBmp.getContext('2d'), rand = seededRand(seed);
+      const vg = ctx.createLinearGradient(0, 0, 0, s);
+      vg.addColorStop(0.0, hiHex); vg.addColorStop(0.55, baseHex); vg.addColorStop(1.0, darkHex);
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, s, s);
+      btx.fillStyle = '#787878'; btx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 950; i++) {
+        const x = rand() * s, y = rand() * s, rx = 3 + rand() * 7, ry = 5 + rand() * 11;
+        ctx.fillStyle = rand() > 0.45 ? hiHex : darkHex;
+        ctx.globalAlpha = 0.24 + rand() * 0.28;
+        ctx.beginPath(); ctx.ellipse(x, y, rx, ry, (rand() - 0.5) * 0.9, 0, Math.PI * 2); ctx.fill();
+        btx.fillStyle = rand() > 0.45 ? '#c6c6c6' : '#3a3a3a';
+        btx.globalAlpha = 0.32;
+        btx.beginPath(); btx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); btx.fill();
+      }
+      ctx.globalAlpha = 1; btx.globalAlpha = 1;
+      const map = new THREE.CanvasTexture(cCol); map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      const bumpMap = new THREE.CanvasTexture(cBmp); bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.045, roughness: 0.86, metalness: 0.0 });
+    }
+
+    function makeMullionWindowMat() {
+      const s = 128, c = document.createElement('canvas'); c.width = c.height = s;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(s / 2, s / 2, 8, s / 2, s / 2, s * 0.65);
+      g.addColorStop(0, '#fff4b8'); g.addColorStop(0.65, '#f5bc48'); g.addColorStop(1, '#c97f22');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = '#4a2a14'; ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, s - 10, s - 10);
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(s / 2, 0); ctx.lineTo(s / 2, s); ctx.moveTo(0, s / 2); ctx.lineTo(s, s / 2); ctx.stroke();
+      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+      return new THREE.MeshStandardMaterial({ map, emissive: '#f5a623', emissiveIntensity: 0.55, roughness: 0.35 });
+    }
+
+    // Shared Unified Storybook PBR Palette (used identically on ALL GLB meshes & ALL Perimeter Trees!)
+    const UNIFIED_MATS = {
+      Mat_Stone_Wall:    makePaintedMasonryMat(610),
+      Mat_Stone_Dark:    makeStoneMat('#8a8376', '#6e685d', '#49453d', 612),
+      Mat_Plaster:       makeStoneMat('#f4ecd8', '#e5d8bc', '#c8b896', 614),
+      Mat_Timber:        matTimber,
+      Mat_Wood_Warm:     matCrateA,
+      Mat_Thatch:        matThatch,
+      Mat_Roof_Shingle:  makePaintedShingleMat('#634836', '#7a5a44', '#422e22', 620),
+      Mat_Roof_Brown:    makePaintedShingleMat('#7b5235', '#966644', '#52341f', 621),
+      Mat_Win_Glow:      makeMullionWindowMat(),
+      Mat_Gold:          matGold,
+      Mat_Cream:         matLinen,
+      // Harmonized Storybook Miramagia City Shop Shingle Roofs (rich painted tiles, zero flat plastic!)
+      Mat_Roof_Red:      makePaintedShingleMat('#b83b36', '#d14f49', '#7d221e', 630),
+      Mat_Roof_Academy:  makePaintedShingleMat('#4c3d8f', '#6554b0', '#312563', 631),
+      Mat_Roof_Blue:     makePaintedShingleMat('#3267a8', '#4680c7', '#1f4575', 632),
+      Mat_Roof_Violet:   makePaintedShingleMat('#7f499c', '#9c60bd', '#562d6e', 633),
+      Mat_Roof_Emerald:  makePaintedShingleMat('#2d7a47', '#3f995d', '#1b522e', 634),
+      Mat_Roof_Magenta:  makePaintedShingleMat('#b33b7a', '#cf5394', '#7a2251', 635),
+      Mat_Roof_Teal:     makePaintedShingleMat('#2a8280', '#3ca19e', '#1a5755', 636),
+      // Unified Alpine Foliage (EXACT same materials for Interior GLB Trees & Outer Perimeter Forest!)
+      Mat_Spruce_Dark:   makePaintedFoliageMat('#23542a', '#316e38', '#15381b', 701),
+      Mat_Spruce_Mid:    makePaintedFoliageMat('#316b34', '#438742', '#1f4a23', 702),
+      Mat_Larch_Gold:    makePaintedFoliageMat('#cf9627', '#e6b242', '#9c6b14', 703),
+      Mat_Larch_Amber:   makePaintedFoliageMat('#b5751d', '#cf8e30', '#824e0d', 704),
+      Mat_Blossom:       makePaintedFoliageMat('#e694af', '#f7bdd0', '#bd6683', 705),
+      // Unified 9x9 Farm Plot Grass & Earth
+      Mat_Garden_GrassA: makePaintedFoliageMat('#6ca632', '#82bf3f', '#4e7d21', 710),
+      Mat_Garden_GrassB: makePaintedFoliageMat('#5c9129', '#70ab35', '#426b1b', 711),
+      Mat_Soil_Tilled:   makeStoneMat('#8c6b3a', '#705328', '#4d3719', 712),
+      Mat_Soil_Dark:     makeStoneMat('#634926', '#4d371b', '#362612', 713),
+      Mat_Mana_Stone:    makeStoneMat('#8f99a3', '#6f7985', '#4a535e', 714),
+    };
+
+    const harmonizedGeos = new Set();
+    function harmonizeMeshMaterials(node) {
+      if (!node.isMesh || !node.material) return;
+      const n = node.name || '';
+      const pn = (node.parent && node.parent.name) ? node.parent.name : '';
+      if (n === 'Valley_Terrain' || n === 'Alpine_River_Water' || n === 'Waterfall_Cascade' || n.startsWith('Waterfall_Foam_')) return;
+
+      // Apply crisp world-scale triplanar UVs once per unique geometry so hand-painted textures tile seamlessly!
+      if (!harmonizedGeos.has(node.geometry)) {
+        const isTree = n.startsWith('Tree_') || pn.startsWith('Tree_') || n.startsWith('Blossom_') || pn.startsWith('Blossom_') || n.startsWith('Village_Hero_Tree') || pn.startsWith('Village_Hero_Tree');
+        const isRoof = (node.material.name || '').startsWith('Mat_Roof_');
+        const tileScale = isRoof ? 1.85 : (isTree ? 2.4 : 2.3);
+        ensureTriplanarUVs(node.geometry, tileScale);
+        harmonizedGeos.add(node.geometry);
+      }
+
+      const swapOne = (m) => {
+        if (!m || !m.name) return m;
+        // Strip Blender duplicate suffixes like ".001"
+        const baseName = m.name.replace(/\.\d+$/, '');
+        if (UNIFIED_MATS[baseName]) return UNIFIED_MATS[baseName];
+        return m;
+      };
+      if (Array.isArray(node.material)) {
+        node.material = node.material.map(swapOne);
+      } else {
+        node.material = swapOne(node.material);
+      }
     }
 
     let valleyRoot = null;
@@ -2682,6 +2878,9 @@
             } else if (n === 'Waterfall_Cascade' || n.startsWith('Waterfall_Foam_')) {
               node.castShadow = false;
             }
+            // Harmonize EVERY GLB mesh (City shops, roofs, ramparts, bridges, village houses, trees, farms)
+            // with our unified hand-painted Miramagia PBR texture palette + triplanar UVs!
+            harmonizeMeshMaterials(node);
           }
         });
 
