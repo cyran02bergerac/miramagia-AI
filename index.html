@@ -203,6 +203,34 @@
       color: #fde047; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 800;
     }
     .inv-section-title { font-size: 12px; font-weight: 800; color: #fde68a; margin: 10px 0 6px; text-transform: uppercase; letter-spacing: 0.6px; }
+    .xp-pill {
+      position: relative; overflow: hidden; cursor: pointer;
+      border-color: rgba(250,204,21,0.55) !important; background: rgba(250,204,21,0.14) !important;
+      color: #fde047 !important; padding-bottom: 5px !important;
+    }
+    .xp-pill-bar {
+      position: absolute; left: 0; bottom: 0; height: 3px; width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fde047); transition: width 0.35s ease;
+    }
+    .xp-track {
+      width: 100%; height: 9px; border-radius: 99px; background: rgba(255,255,255,0.12);
+      overflow: hidden; margin: 6px 0 2px; border: 1px solid rgba(253,230,138,0.28);
+    }
+    .xp-fill { height: 100%; background: linear-gradient(90deg, #f59e0b, #fde047); transition: width 0.35s ease; }
+    .swatch {
+      display: inline-block; width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.6); vertical-align: middle; margin-right: 6px;
+    }
+    .client-card {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 11px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .client-card.ready { border-color: rgba(74,222,128,0.65); background: rgba(34,197,94,0.10); }
+    .modal-scroll { max-height: 62vh; overflow-y: auto; padding-right: 4px; }
+    .quest-badge {
+      display: inline-block; background: #22c55e; color: #052e16; font-size: 9.5px;
+      font-weight: 900; padding: 0 5px; border-radius: 99px; margin-left: 3px;
+    }
 
     #toast {
       position: fixed; top: 102px; left: 50%; transform: translateX(-50%);
@@ -247,6 +275,8 @@
       <div class="hud-dd">
         <button class="btn" id="dd-farm-btn">☰ Menu ▾</button>
         <div class="hud-menu hidden" id="menu-farm">
+          <button class="btn" id="btn-quests-menu" style="color:#fde047;">📜 Clients & Quêtes (<span id="menu-lvl-val">Niv. 1</span>)</button>
+          <button class="btn" id="btn-emma-menu" style="color:#f472b6;">👗 Boutique d'Emma (Style)</button>
           <button class="btn" id="btn-store">📦 Entrepôt (<span id="inv-menu-val">0</span>/<span id="inv-menu-max">60</span>)</button>
           <button class="btn" id="btn-upgrades" style="color:#bfdbfe;">🏗️ Améliorer</button>
           <button class="btn" id="btn-shop-cam">🛒 Boutique & Marché</button>
@@ -255,6 +285,7 @@
           <button class="btn" id="btn-mana">🔮 Cercle de Mana</button>
           <button class="btn" id="btn-toggle-seeds">🌱 Barre Graines</button>
           <button class="btn" id="btn-sun">☀️ Jour / Crépuscule</button>
+          <button class="btn" id="btn-reset-save" style="color:#fca5a5;">🔄 Nouvelle Partie</button>
         </div>
       </div>
 
@@ -274,7 +305,8 @@
       <!-- 4. Mode Balade tactile (1 tap = marcher) -->
       <button class="btn" id="btn-walk-mode" title="Mode Balade (taper pour marcher)">🚶</button>
 
-      <!-- 5. Compteurs ultra-compacts -->
+      <!-- 5. Compteurs ultra-compacts + Niveau du Mage (ouvre Quêtes & Clients) -->
+      <span class="res-pill xp-pill" id="btn-lvl-pill" title="Niveau du Mage, Clients PNJ & Quêtes">⭐<span id="lvl-val">1</span><span id="ready-clients-dot" class="quest-badge" style="display:none;">!</span><span class="xp-pill-bar" id="xp-pill-bar"></span></span>
       <span class="res-pill" style="color:#fde047;">🪙<span id="gold-val">160</span></span>
       <span class="res-pill" style="color:#38bdf8;">🔮<span id="mana-val">0</span></span>
       <span class="res-pill" style="color:#86efac;cursor:pointer;" id="btn-inv-pill" title="Ouvrir l'Entrepôt">📦<span id="inv-val">0</span>/<span id="inv-max">60</span></span>
@@ -351,6 +383,45 @@
       </div>
       <div id="fair-body" style="font-size:13px;color:#e2e8f0;line-height:1.55;margin-bottom:14px;"></div>
       <div id="fair-actions" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- BOUTIQUE MAGIQUE D'EMMA & SALON D'EMILIO (Personnalisation 3D en direct!) -->
+  <div class="shop-overlay hidden" id="emma-overlay">
+    <div class="shop-modal" style="width:580px;">
+      <div class="shop-head">
+        <h2>👗 Boutique d'Emma & Salon d'Emilio</h2>
+        <button class="btn" id="btn-close-emma">Fermer ✕</button>
+      </div>
+      <div class="shop-tabs">
+        <button class="tab-btn active" id="emma-tab-robe">🧥 Robes</button>
+        <button class="tab-btn" id="emma-tab-hat">🎩 Chapeaux</button>
+        <button class="tab-btn" id="emma-tab-orb">✨ Bâton</button>
+        <button class="tab-btn" id="emma-tab-hair">💇 Coiffure</button>
+      </div>
+      <div class="modal-scroll">
+        <div class="shop-grid" id="emma-grid"></div>
+      </div>
+      <div style="margin-top:10px;font-size:11.5px;color:#cbd5e1;display:flex;justify-content:space-between;align-items:center;">
+        <span>✨ Les changements s'appliquent instantanément sur ton mage 3D !</span>
+        <span id="emma-status" style="color:#fde047;font-weight:800;">🪙 160 · ⭐ Niv. 1</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- NIVEAU DU MAGE, QUÊTES CLIENTS PNJ & QUÊTES DE CHAPITRE -->
+  <div class="shop-overlay hidden" id="quests-overlay">
+    <div class="shop-modal" style="width:580px;">
+      <div class="shop-head">
+        <h2 id="quests-head-title">⭐ Mage Niveau 1 — Clients & Quêtes</h2>
+        <button class="btn" id="btn-close-quests">Fermer ✕</button>
+      </div>
+      <div id="mage-xp-card" style="background:rgba(250,204,21,0.09);border:1px solid rgba(253,230,138,0.32);border-radius:11px;padding:10px 12px;margin-bottom:12px;"></div>
+      <div class="shop-tabs">
+        <button class="tab-btn active" id="qtab-clients">🧑‍🌾 Clients au Portail</button>
+        <button class="tab-btn" id="qtab-chapter">📋 Quêtes de Chapitre</button>
+      </div>
+      <div class="modal-scroll" id="quests-list" style="display:flex;flex-direction:column;gap:8px;"></div>
     </div>
   </div>
 
@@ -2265,7 +2336,10 @@
       root.add(footRing);
 
       root.scale.setScalar(1.05);
-      root.userData = { bodyPivot, leftLeg, rightLeg, leftArm, rightArm, capePivot, orb };
+      root.userData = {
+        bodyPivot, leftLeg, rightLeg, leftArm, rightArm, capePivot, orb,
+        mats: { matRobe, matCape, matHat, matHair, matOrb, staffLight }
+      };
       return shadows(root);
     }
 
@@ -2297,9 +2371,10 @@
     }
 
     function spawnFootSparkle(x, y, z) {
+      const orbHex = (typeof getEquippedOrbHex === 'function') ? getEquippedOrbHex() : '#38bdf8';
       const m = new THREE.Mesh(
         new THREE.SphereGeometry(0.07, 6, 6),
-        new THREE.MeshBasicMaterial({ color: Math.random() > 0.45 ? '#fde047' : '#38bdf8', transparent: true, opacity: 0.85 })
+        new THREE.MeshBasicMaterial({ color: Math.random() > 0.45 ? '#fde047' : orbHex, transparent: true, opacity: 0.85 })
       );
       m.position.set(x + (Math.random() - 0.5) * 0.25, y + 0.14, z + (Math.random() - 0.5) * 0.25);
       scene.add(m);
@@ -2864,8 +2939,8 @@
           carnivalStats.neighborsHelped++;
           gold += 10; mana += 3;
           chime(720, 0.25);
-          renderSeedBar();
-          showToast(`🤝 Tu arroses ${nfObj.name} ! Récompense d'entraide : +10 🪙 & +3 🔮`);
+          addXP(15);
+          showToast(`🤝 Tu arroses ${nfObj.name} ! Récompense d'entraide : +10 🪙, +3 🔮 & +15 ⭐ XP`);
         };
         registerInteractive(g, `🤝 ${cfg.name} (Arroser +10🪙)`, helpAction);
         if (fieldMesh) registerInteractive(fieldMesh, `🤝 ${cfg.name} (Arroser +10🪙)`, helpAction);
@@ -3346,10 +3421,10 @@
         ['City_Mana_Trader',       '💧 Marchand de Mana (Échange Mana / Or)',       () => { chime(640, 0.22); openManaTraderModal(); }],
         ['City_Ruby_Merchant',     '💎 Marchand de Rubis (Graines rares)',          () => { chime(760, 0.22); openShop('buy'); showToast('💎 Marchand de Rubis : graines rares disponibles à la Boutique !'); }],
         ['City_MageAcademy',       '🔮 Académie de Magie (Pluie de Pousse)',        () => { chime(720, 0.25); openTentModal(); }],
-        ['City_TownHall',          '🏛️ Hôtel de Ville (Tableau de la Vallée)',     () => { chime(520, 0.25); openUpgrades(); showToast(`🏛️ Hôtel de Ville : Entrepôt Niv.${buildingLevels.store} · Druide Niv.${buildingLevels.druid} · Dragon Niv.${buildingLevels.dragon} · Mana Niv.${buildingLevels.mana}`); }],
+        ['City_TownHall',          '🏛️ Hôtel de Ville (Tableau de la Vallée)',     () => { chime(520, 0.25); openQuestsModal('chapter'); showToast(`🏛️ Hôtel de Ville : Mage Niv.${mageLevel} (${getMageTitle(mageLevel)}) · ${clientsServed} clients servis`); }],
         ['City_TownHall_NorthWing','🏛️ Hôtel de Ville (Aile Nord)',                 () => { chime(520, 0.25); openUpgrades(); }],
-        ['City_EmmaBoutique',      "👗 Boutique Magique d'Emma",                    () => { chime(620, 0.22); showToast("👗 Boutique Magique d'Emma : tenues enchantées de mage bientôt disponibles !"); }],
-        ['City_EmilioSalon',       "💇 Salon de Coiffure d'Emilio",                 () => { chime(620, 0.22); showToast("💇 Salon d'Emilio : coupe magique garantie ! (+2 🔮 de charisme)"); mana += 2; renderSeedBar(); }],
+        ['City_EmmaBoutique',      "👗 Boutique Magique d'Emma (Style du Mage)",    () => { chime(660, 0.24); openEmmaBoutique('robe'); }],
+        ['City_EmilioSalon',       "💇 Salon de Coiffure d'Emilio (Coiffure 3D)",   () => { chime(660, 0.24); openEmmaBoutique('hair'); }],
         ['City_DreamWorkshop',     "🌙 Atelier des Rêves d'Éveline",                () => { chime(620, 0.22); showToast("🌙 Atelier d'Éveline : décorations du Monde des Rêves bientôt disponibles !"); }],
         ['City_Plaza_Unicorn',     "🦄 Licorne Magique de Miramagia (+3 🔮)",       () => { chime(880, 0.35); mana += 3; renderSeedBar(); showToast("🦄 La Licorne de la place scintille et t'offre +3 🔮 de Mana !"); }],
       ];
@@ -3462,11 +3537,12 @@
         spawnBuildingMesh('dragon', buildingLevels.dragon);
         spawnBuildingMesh('mana',   buildingLevels.mana);
 
-        // Build YOUR interactive 9x9 garden, 5 Neighbor Farms, Colliders, Dense Border Forest & City Landmarks!
+        // Build YOUR interactive 9x9 garden, 5 Neighbor Farms, 3D Client NPCs, Colliders & City Landmarks!
         buildInteractive9x9Garden();
         populateNeighborFarms();
         wireValleyLandmarks();
         buildStaticWallAndValleyColliders();
+        spawnFarmClients();
         batchInstancedTrees(valleyRoot);
         buildCloudSea();
 
@@ -3479,6 +3555,8 @@
         playerObj.position.copy(playerPos);
         playerObj.rotation.y = playerYaw;
         scene.add(playerObj);
+        applyMageOutfit();
+        refreshClientIndicators();
 
         // Glowing ground ring marker for right-click Click-to-Walk!
         playerTargetRing = new THREE.Mesh(
@@ -3513,7 +3591,471 @@
     // 6. ECONOMY, 4-TIER BUILDING UPGRADES, INVENTORY, CITY SHOPS & CARNIVAL
     // =========================================================================
     let gold = 160, mana = 0;
+    let mageLevel = 1, mageXP = 0, clientsServed = 0;
     const buildingLevels = { store: 1, druid: 1, dragon: 1, mana: 1 };
+    const completedChapterQuests = {};
+
+    // =========================================================================
+    // 6A. MAGE XP / LEVEL SYSTEM, EMMA BOUTIQUE WARDROBE & 3D NPC CLIENT QUESTS
+    // =========================================================================
+    const MAGE_TITLES = [
+      'Apprenti Jardinier', 'Herboriste de la Vallée', 'Druide des Prairies',
+      'Sorcier des Forains', 'Maître des Runes', 'Gardien des Dragons',
+      'Archimage des Dolomites', 'Légende de Miramagia'
+    ];
+    function getMageTitle(lvl) {
+      return MAGE_TITLES[Math.min(MAGE_TITLES.length - 1, Math.max(0, lvl - 1))];
+    }
+    function xpForNextLevel(lvl) {
+      return Math.round(60 * Math.pow(1.38, Math.max(0, lvl - 1)));
+    }
+    function addXP(amount) {
+      if (!amount || amount <= 0) return;
+      mageXP += amount;
+      let leveled = false;
+      while (mageXP >= xpForNextLevel(mageLevel)) {
+        mageXP -= xpForNextLevel(mageLevel);
+        mageLevel++;
+        leveled = true;
+        const gBonus = 35 + mageLevel * 15;
+        const mBonus = 8 + mageLevel * 4;
+        gold += gBonus;
+        mana += mBonus;
+        chime(587, 0.2);
+        setTimeout(() => chime(784, 0.25), 110);
+        setTimeout(() => chime(1046, 0.4), 220);
+        showToast(`🎉 NIVEAU ${mageLevel} ATTEINT ! (${getMageTitle(mageLevel)}) · +${gBonus} 🪙 & +${mBonus} 🔮 !`);
+      }
+      renderSeedBar();
+      return leveled;
+    }
+
+    // --- EMMA'S BOUTIQUE & EMILIO'S SALON CATALOG (Live 3D Mage Customization!) ---
+    const EMMA_CATALOG = {
+      robe: [
+        { id: 'robe_teal',    name: 'Tunique Émeraude',     color: '#0f766e', cost: 0,   minLvl: 1, desc: 'Tenue classique de la vallée' },
+        { id: 'robe_azure',   name: 'Robe Azurée',          color: '#1d4ed8', cost: 40,  minLvl: 1, desc: 'Tissu bleu de l’Académie' },
+        { id: 'robe_royal',   name: 'Pourpre Royal',        color: '#7e22ce', cost: 75,  minLvl: 2, desc: 'Velours enchanté d’Emma' },
+        { id: 'robe_ruby',    name: 'Manteau Rubis',        color: '#b91c1c', cost: 110, minLvl: 2, desc: 'Tissé aux écailles de dragon' },
+        { id: 'robe_night',   name: 'Nuit Étoilée',         color: '#1e1b4b', cost: 160, minLvl: 3, desc: 'Sombre et constellée d’or' },
+        { id: 'robe_arch',    name: 'Or de l’Archimage',    color: '#b45309', cost: 240, minLvl: 4, desc: 'Prestige suprême de Miramagia' },
+      ],
+      hat: [
+        { id: 'hat_amethyst', name: 'Chapeau Améthyste',    hat: '#3b1578', cape: '#4c1d95', cost: 0,   minLvl: 1, desc: 'Pointu violet classique' },
+        { id: 'hat_druid',    name: 'Capuche du Druide',    hat: '#166534', cape: '#14532d', cost: 35,  minLvl: 1, desc: 'Vert forêt des Dolomites' },
+        { id: 'hat_sapphire', name: 'Saphir Céleste',       hat: '#1e3a8a', cape: '#1d4ed8', cost: 70,  minLvl: 2, desc: 'Cape des étoiles du Nord' },
+        { id: 'hat_crimson',  name: 'Carmin Flamboyant',    hat: '#991b1b', cape: '#dc2626', cost: 100, minLvl: 2, desc: 'Style flamboyant de la Ville' },
+        { id: 'hat_lunar',    name: 'Blanc Lunaire',        hat: '#e2e8f0', cape: '#cbd5e1', cost: 150, minLvl: 3, desc: 'Éclat pur des sommets neigeux' },
+        { id: 'hat_obsidian', name: 'Noir Impérial',        hat: '#111827', cape: '#312e81', cost: 220, minLvl: 4, desc: 'Pour les maîtres accomplis' },
+      ],
+      orb: [
+        { id: 'orb_cyan',     name: 'Orbe de Mana Cyan',    color: '#38bdf8', emit: '#0ea5e9', cost: 0,  minLvl: 1, desc: 'Lueur azur traditionnelle' },
+        { id: 'orb_emerald',  name: 'Cristal Émeraude',     color: '#4ade80', emit: '#16a34a', cost: 30, minLvl: 1, desc: 'Énergie de la nature' },
+        { id: 'orb_fairy',    name: 'Rose Féerique',        color: '#f472b6', emit: '#db2777', cost: 45, minLvl: 2, desc: 'Éclat des fées du jardin' },
+        { id: 'orb_solar',    name: 'Soleil Doré',          color: '#fde047', emit: '#f59e0b', cost: 65, minLvl: 2, desc: 'Chaleur de l’heure dorée' },
+        { id: 'orb_ruby',     name: 'Flamme Rubis',         color: '#fb7185', emit: '#e11d48', cost: 90, minLvl: 3, desc: 'Ardeur du Grand Dragon' },
+      ],
+      hair: [
+        { id: 'hair_copper',  name: 'Roux Cuivré',          color: '#9a3412', cost: 0,  minLvl: 1, desc: 'Couleur naturelle d’origine' },
+        { id: 'hair_gold',    name: 'Blond Doré',           color: '#eab308', cost: 25, minLvl: 1, desc: 'Reflets blé mûr par Emilio' },
+        { id: 'hair_raven',   name: 'Noir Corbeau',         color: '#18181b', cost: 25, minLvl: 1, desc: 'Sombre et mystérieux' },
+        { id: 'hair_silver',  name: 'Argent Lunaire',       color: '#cbd5e1', cost: 50, minLvl: 2, desc: 'Sagesse d’archimage' },
+        { id: 'hair_violet',  name: 'Violet Enchanté',      color: '#a855f7', cost: 70, minLvl: 3, desc: 'Teinture magique de la Ville' },
+      ],
+    };
+
+    const mageOutfit = { robe: 'robe_teal', hat: 'hat_amethyst', orb: 'orb_cyan', hair: 'hair_copper' };
+    const ownedOutfits = { robe_teal: true, hat_amethyst: true, orb_cyan: true, hair_copper: true };
+    let currentEmmaTab = 'robe';
+    let currentQuestTab = 'clients';
+
+    function getEquippedOrbHex() {
+      const it = EMMA_CATALOG.orb.find(o => o.id === mageOutfit.orb) || EMMA_CATALOG.orb[0];
+      return it.color;
+    }
+
+    function applyMageOutfit() {
+      if (!playerObj || !playerObj.userData || !playerObj.userData.mats) return;
+      const m = playerObj.userData.mats;
+      const rSpec = EMMA_CATALOG.robe.find(x => x.id === mageOutfit.robe) || EMMA_CATALOG.robe[0];
+      const hSpec = EMMA_CATALOG.hat.find(x => x.id === mageOutfit.hat) || EMMA_CATALOG.hat[0];
+      const oSpec = EMMA_CATALOG.orb.find(x => x.id === mageOutfit.orb) || EMMA_CATALOG.orb[0];
+      const hrSpec = EMMA_CATALOG.hair.find(x => x.id === mageOutfit.hair) || EMMA_CATALOG.hair[0];
+      m.matRobe.color.set(rSpec.color);
+      m.matHat.color.set(hSpec.hat);
+      m.matCape.color.set(hSpec.cape);
+      m.matOrb.color.set(oSpec.color);
+      m.matOrb.emissive.set(oSpec.emit);
+      m.staffLight.color.set(oSpec.color);
+      m.matHair.color.set(hrSpec.color);
+    }
+
+    function openEmmaBoutique(tab = currentEmmaTab) {
+      closeAllModals();
+      currentEmmaTab = tab;
+      ['robe', 'hat', 'orb', 'hair'].forEach(t => {
+        const el = document.getElementById(`emma-tab-${t}`);
+        if (el) el.classList.toggle('active', t === tab);
+      });
+      document.getElementById('emma-status').textContent = `🪙 ${gold} · ⭐ Niv. ${mageLevel}`;
+      const grid = document.getElementById('emma-grid');
+      grid.innerHTML = '';
+      for (const item of EMMA_CATALOG[tab]) {
+        const owned = !!ownedOutfits[item.id];
+        const equipped = mageOutfit[tab] === item.id;
+        const locked = !owned && mageLevel < item.minLvl;
+        const swCol = item.color || item.hat;
+        const sw2 = item.cape ? `<span class="swatch" style="background:${item.cape};margin-left:-10px;"></span>` : '';
+        const div = document.createElement('div');
+        div.className = 'shop-item';
+        if (equipped) div.style.borderColor = '#4ade80';
+        div.innerHTML = `
+          <div class="shop-item-top">
+            <span><span class="swatch" style="background:${swCol};"></span>${sw2}${item.name}</span>
+            ${item.minLvl > 1 ? `<span class="lvl-badge">Niv. ${item.minLvl}</span>` : ''}
+          </div>
+          <div class="shop-item-meta">${item.desc}</div>
+        `;
+        const btn = document.createElement('button');
+        if (equipped) {
+          btn.className = 'sell-btn'; btn.textContent = '✅ Équipé sur ton Mage'; btn.disabled = true;
+        } else if (owned) {
+          btn.className = 'upg-btn'; btn.style.marginTop = '4px'; btn.textContent = '✨ Équiper';
+          btn.onclick = () => {
+            mageOutfit[tab] = item.id;
+            applyMageOutfit();
+            chime(720, 0.22);
+            saveGameState();
+            openEmmaBoutique(tab);
+            showToast(`👗 ${item.name} équipé sur ton mage 3D !`);
+          };
+        } else if (locked) {
+          btn.className = 'upg-btn'; btn.style.marginTop = '4px'; btn.textContent = `🔒 Niveau ${item.minLvl} requis`; btn.disabled = true;
+        } else {
+          btn.className = 'buy-btn'; btn.textContent = `🛍️ Acheter & Équiper (🪙 ${item.cost})`;
+          btn.disabled = gold < item.cost;
+          btn.style.opacity = gold < item.cost ? '0.45' : '1';
+          btn.onclick = () => {
+            if (gold < item.cost) return;
+            gold -= item.cost;
+            ownedOutfits[item.id] = true;
+            mageOutfit[tab] = item.id;
+            applyMageOutfit();
+            chime(760, 0.24); setTimeout(() => chime(980, 0.3), 110);
+            addXP(15);
+            saveGameState();
+            openEmmaBoutique(tab);
+            showToast(`👗 ${item.name} acheté et équipé ! (+15 ⭐ XP)`);
+          };
+        }
+        div.appendChild(btn);
+        grid.appendChild(div);
+      }
+      document.getElementById('emma-overlay').classList.remove('hidden');
+    }
+
+    // --- 3D NPC CLIENT ORDERS AT FARM GATE + CHAPTER QUESTS ---
+    const CLIENT_PERSONAS = [
+      { name: 'Dame Pétunia',       icon: '👩‍🌾', quote: 'Il me faut des ingrédients frais pour ma soupe enchantée !', robe: '#db2777', hat: '#f59e0b' },
+      { name: 'Maître Cornélius',   icon: '🧙‍♂️', quote: 'Mes élèves de l’Académie réclament ces plantes rares !',     robe: '#1d4ed8', hat: '#1e3a8a' },
+      { name: 'Luthier Barnabé',    icon: '🪕',   quote: 'Un petit bouquet magique inspirerait ma prochaine ballade !', robe: '#15803d', hat: '#78350f' },
+      { name: 'Fée Mélusine',       icon: '🧚',   quote: 'Ces récoltes feront briller la clairière toute la nuit !',   robe: '#9333ea', hat: '#ec4899' },
+      { name: 'Marchand Gaspard',   icon: '🎩',   quote: 'Je paie +35% plus cher que le Marché pour la fraîcheur !',   robe: '#b45309', hat: '#1f2937' },
+      { name: 'Alchimiste Zéphyr',  icon: '⚗️',   quote: 'Vite ! Mon chaudron bouillonne, il me faut ta récolte !',    robe: '#0f766e', hat: '#312e81' },
+    ];
+    let clientOrderSeq = 1;
+    let clientOrders = [];
+    const clientNpcActors = []; // { slot, grp, indicator, indicatorMat, baseY, phase }
+
+    function generateClientOrder(slotIdx) {
+      const persona = CLIENT_PERSONAS[(clientOrderSeq + slotIdx) % CLIENT_PERSONAS.length];
+      clientOrderSeq++;
+      // Scale available crop pool gently with Mage Level so Level 1 starts with easy Carrots/Shrooms!
+      const maxPool = Math.min(PLANT_CATALOG.length, 2 + Math.floor(mageLevel / 1));
+      const pool = PLANT_CATALOG.slice(0, Math.max(2, maxPool));
+      const first = pool[Math.floor(Math.random() * pool.length)];
+      const reqs = [{ id: first.id, qty: 2 + Math.floor(Math.random() * 3) }];
+      if (mageLevel >= 2 || slotIdx >= 1) {
+        const others = pool.filter(p => p.id !== first.id);
+        if (others.length > 0 && Math.random() < 0.72) {
+          const second = others[Math.floor(Math.random() * others.length)];
+          reqs.push({ id: second.id, qty: 1 + Math.floor(Math.random() * 2) });
+        }
+      }
+      let baseVal = 0;
+      for (const r of reqs) {
+        const sp = PLANT_CATALOG.find(p => p.id === r.id);
+        baseVal += (sp ? sp.sellPrice : 10) * r.qty;
+      }
+      const rewardGold = Math.round(baseVal * 1.42) + 18;
+      const rewardXP = Math.round(24 + baseVal * 0.42);
+      const rewardMana = Math.max(2, Math.round(reqs.length * 4 + mageLevel * 2));
+      return {
+        uid: clientOrderSeq,
+        personaIdx: (clientOrderSeq + slotIdx - 1) % CLIENT_PERSONAS.length,
+        name: persona.name, icon: persona.icon, quote: persona.quote,
+        robe: persona.robe, hat: persona.hat,
+        reqs, rewardGold, rewardMana, rewardXP
+      };
+    }
+
+    function isOrderFulfillable(ord) {
+      return ord && ord.reqs.every(r => (harvestInv[r.id] || 0) >= r.qty);
+    }
+
+    function buildClientNPCMesh(ord) {
+      const g = new THREE.Group();
+      const matC = new THREE.MeshStandardMaterial({ color: ord.robe || '#db2777', roughness: 0.65 });
+      const matH = new THREE.MeshStandardMaterial({ color: ord.hat || '#f59e0b', roughness: 0.6 });
+      const matS = new THREE.MeshStandardMaterial({ color: '#fcd3a8', roughness: 0.65 });
+      const matE = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.25 });
+
+      const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 0.78, 10), matC);
+      robe.position.y = 0.42; g.add(robe);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), matS);
+      head.position.y = 1.00; g.add(head);
+      for (const sx of [-0.07, 0.07]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), matE);
+        eye.position.set(sx, 1.02, 0.18); g.add(eye);
+      }
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.34, 0.05, 12), matH);
+      brim.position.y = 1.18; g.add(brim);
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.36, 10), matH);
+      crown.position.y = 1.38; g.add(crown);
+      // Little wooden basket held in front!
+      const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 0.16, 8), matCrateA);
+      basket.position.set(0, 0.56, 0.26); g.add(basket);
+
+      // Floating glowing Quest Indicator Diamond above head (Gold = waiting, Emerald Green = READY!)
+      const indMat = new THREE.MeshStandardMaterial({
+        color: '#facc15', emissive: '#d97706', emissiveIntensity: 0.9, roughness: 0.2
+      });
+      const indicator = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), indMat);
+      indicator.position.y = 2.02; g.add(indicator);
+
+      // Invisible generous click envelope
+      const hit = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.55, 0.55, 2.2, 8),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
+      );
+      hit.position.y = 1.05; g.add(hit);
+      g.userData = { indicator, indMat, matC, matH };
+      return shadows(g);
+    }
+
+    function spawnFarmClients() {
+      if (clientOrders.length < 3) {
+        while (clientOrders.length < 3) clientOrders.push(generateClientOrder(clientOrders.length));
+      }
+      const slotsUV = [
+        [0.494, 0.832, 0.18],
+        [0.508, 0.830, 0.00],
+        [0.522, 0.832, -0.18],
+      ];
+      slotsUV.forEach(([u, v, ry], idx) => {
+        const [x, z] = uvToXZ(u, v);
+        const h = sampleWalkableHeight(x, z);
+        const y = h ? h.y : 4.2;
+        const ord = clientOrders[idx];
+        const grp = buildClientNPCMesh(ord);
+        grp.position.set(x, y, z);
+        grp.rotation.y = ry;
+        scene.add(grp);
+        circleColliders.push({ x, z, r: 0.42 });
+        clientNpcActors.push({ slot: idx, grp, baseY: y, phase: idx * 1.9 });
+        registerInteractive(grp, `📜 Client PNJ : ${ord.name} (Commande)`, () => {
+          chime(660, 0.22);
+          openQuestsModal('clients');
+        });
+      });
+    }
+
+    function refreshClientIndicators() {
+      let readyCnt = 0;
+      clientOrders.forEach((ord, idx) => {
+        const ready = isOrderFulfillable(ord);
+        if (ready) readyCnt++;
+        const actor = clientNpcActors[idx];
+        if (actor && actor.grp && actor.grp.userData) {
+          const ud = actor.grp.userData;
+          ud.matC.color.set(ord.robe || '#db2777');
+          ud.matH.color.set(ord.hat || '#f59e0b');
+          ud.indMat.color.set(ready ? '#4ade80' : '#facc15');
+          ud.indMat.emissive.set(ready ? '#16a34a' : '#d97706');
+          // Keep interactive hover label fresh with current NPC name!
+          const it = interactiveTargets.find(t => t.obj === actor.grp);
+          if (it) it.label = `${ready ? '✅' : '📜'} Client : ${ord.name}${ready ? ' (Prêt à livrer !)' : ''}`;
+        }
+      });
+      const dot = document.getElementById('ready-clients-dot');
+      if (dot) {
+        dot.style.display = readyCnt > 0 ? 'inline-block' : 'none';
+        dot.textContent = readyCnt;
+      }
+    }
+
+    function getChapterQuests() {
+      const upgs = (buildingLevels.store - 1) + (buildingLevels.druid - 1) + (buildingLevels.dragon - 1) + (buildingLevels.mana - 1);
+      const ownedExtra = Object.keys(ownedOutfits).length - 4;
+      return [
+        { id: 'ch_harvest', title: '🌱 Premières Récoltes',       desc: 'Récolter 3 plantes dans ton jardin 9×9',        done: carnivalStats.harvestCount >= 3, g: 45, m: 8,  xp: 35 },
+        { id: 'ch_client',  title: '🧑‍🌾 Premier Client Servi',    desc: 'Livrer 1 commande à un Client PNJ au portail',  done: clientsServed >= 1,              g: 60, m: 10, xp: 45 },
+        { id: 'ch_emma',    title: '👗 Relooking chez Emma',       desc: 'Acheter 1 élément de style (Emma ou Emilio)',   done: ownedExtra >= 1,                 g: 50, m: 12, xp: 40 },
+        { id: 'ch_upgrade', title: '🏗️ Bâtisseur de la Vallée',   desc: 'Améliorer 1 bâtiment de ta ferme (Niv. 2+)',    done: upgs >= 1,                       g: 80, m: 15, xp: 60 },
+        { id: 'ch_lvl3',    title: '⭐ Mage Accompli (Niv. 3)',    desc: 'Atteindre le Niveau 3 avec ton Mage',           done: mageLevel >= 3,                  g: 120, m: 25, xp: 80 },
+      ];
+    }
+
+    function openQuestsModal(tab = currentQuestTab) {
+      closeAllModals();
+      currentQuestTab = tab;
+      document.getElementById('qtab-clients').classList.toggle('active', tab === 'clients');
+      document.getElementById('qtab-chapter').classList.toggle('active', tab === 'chapter');
+      const needXP = xpForNextLevel(mageLevel);
+      const pct = Math.min(100, Math.round((mageXP / needXP) * 100));
+      document.getElementById('quests-head-title').textContent = `⭐ Mage Niv. ${mageLevel} — ${getMageTitle(mageLevel)}`;
+      document.getElementById('mage-xp-card').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:800;">
+          <span style="color:#fde047;">🧙‍♂️ Niveau ${mageLevel} · ${getMageTitle(mageLevel)}</span>
+          <span style="color:#cbd5e1;">${mageXP} / ${needXP} XP (${pct}%)</span>
+        </div>
+        <div class="xp-track"><div class="xp-fill" style="width:${pct}%;"></div></div>
+        <div style="font-size:11px;color:#94a3b8;margin-top:4px;">
+          Clients servis : <b style="color:#86efac;">${clientsServed}</b> · Prochain palier : +${35 + (mageLevel + 1) * 15} 🪙 & +${8 + (mageLevel + 1) * 4} 🔮 + nouvelles tenues chez Emma !
+        </div>
+      `;
+
+      const list = document.getElementById('quests-list');
+      list.innerHTML = '';
+
+      if (tab === 'clients') {
+        clientOrders.forEach((ord, idx) => {
+          const ready = isOrderFulfillable(ord);
+          const card = document.createElement('div');
+          card.className = `client-card ${ready ? 'ready' : ''}`;
+          const reqHtml = ord.reqs.map(r => {
+            const sp = PLANT_CATALOG.find(p => p.id === r.id);
+            const have = harvestInv[r.id] || 0;
+            const ok = have >= r.qty;
+            return `<span style="display:inline-block;margin-right:10px;color:${ok ? '#86efac' : '#fca5a5'};font-weight:700;">${sp.icon} ${sp.name} : ${have}/${r.qty} ${ok ? '✅' : ''}</span>`;
+          }).join('');
+          card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-weight:800;font-size:13.5px;color:#fef3c7;">${ord.icon} ${ord.name}</span>
+              <span style="font-size:11.5px;font-weight:800;color:#fde047;">+🪙 ${ord.rewardGold} · +⭐ ${ord.rewardXP} XP · +🔮 ${ord.rewardMana}</span>
+            </div>
+            <div style="font-size:11.5px;color:#cbd5e1;font-style:italic;">« ${ord.quote} »</div>
+            <div style="font-size:12px;">${reqHtml}</div>
+          `;
+          const row = document.createElement('div');
+          row.style.cssText = 'display:flex;gap:8px;margin-top:2px;';
+          const delBtn = document.createElement('button');
+          delBtn.className = 'sell-btn'; delBtn.style.cssText = 'flex:2;margin-top:0;padding:7px;';
+          delBtn.textContent = ready ? `🤝 Livrer la commande (+🪙 ${ord.rewardGold} & +${ord.rewardXP} XP)` : '⏳ Récoltes manquantes dans l’Entrepôt';
+          delBtn.disabled = !ready;
+          delBtn.onclick = () => {
+            if (!isOrderFulfillable(ord)) return;
+            for (const r of ord.reqs) harvestInv[r.id] -= r.qty;
+            gold += ord.rewardGold;
+            mana += ord.rewardMana;
+            clientsServed++;
+            chime(700, 0.22); setTimeout(() => chime(940, 0.32), 110);
+            clientOrders[idx] = generateClientOrder(idx);
+            const actor = clientNpcActors[idx];
+            if (actor && actor.grp) popAnims.push({ mesh: actor.grp, targetScale: 1.0, t: 0 });
+            refreshClientIndicators();
+            addXP(ord.rewardXP);
+            saveGameState();
+            openQuestsModal('clients');
+            showToast(`🤝 Commande livrée à ${ord.name} ! +${ord.rewardGold} 🪙, +${ord.rewardXP} XP, +${ord.rewardMana} 🔮`);
+          };
+          const skipBtn = document.createElement('button');
+          skipBtn.className = 'btn'; skipBtn.style.cssText = 'flex:0.8;padding:7px;font-size:11px;color:#fca5a5;';
+          skipBtn.textContent = '👋 Refuser';
+          skipBtn.onclick = () => {
+            clientOrders[idx] = generateClientOrder(idx);
+            refreshClientIndicators();
+            saveGameState();
+            openQuestsModal('clients');
+            showToast(`👋 Nouveau client arrivé au portail : ${clientOrders[idx].name} !`);
+          };
+          row.appendChild(delBtn); row.appendChild(skipBtn);
+          card.appendChild(row);
+          list.appendChild(card);
+        });
+      } else {
+        for (const q of getChapterQuests()) {
+          const claimed = !!completedChapterQuests[q.id];
+          const card = document.createElement('div');
+          card.className = `client-card ${q.done && !claimed ? 'ready' : ''}`;
+          card.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div style="font-weight:800;font-size:13px;color:#fef3c7;">${q.title}</div>
+                <div style="font-size:11.5px;color:#cbd5e1;">${q.desc}</div>
+              </div>
+              <span style="font-size:11px;color:#fde047;font-weight:800;white-space:nowrap;">+${q.g}🪙 +${q.m}🔮 +${q.xp}XP</span>
+            </div>
+          `;
+          const btn = document.createElement('button');
+          btn.style.cssText = 'margin-top:2px;padding:6px;font-size:11.5px;';
+          if (claimed) {
+            btn.className = 'sell-btn'; btn.textContent = '✅ Quête terminée & réclamée'; btn.disabled = true;
+          } else if (q.done) {
+            btn.className = 'buy-btn'; btn.textContent = `🏆 Réclamer la récompense (+${q.g} 🪙, +${q.xp} XP)`;
+            btn.onclick = () => {
+              completedChapterQuests[q.id] = true;
+              gold += q.g; mana += q.m;
+              chime(880, 0.35);
+              addXP(q.xp);
+              saveGameState();
+              openQuestsModal('chapter');
+              showToast(`🏆 Quête terminée : ${q.title} (+${q.g} 🪙, +${q.m} 🔮, +${q.xp} XP) !`);
+            };
+          } else {
+            btn.className = 'upg-btn'; btn.textContent = '⏳ En cours...'; btn.disabled = true;
+          }
+          card.appendChild(btn);
+          list.appendChild(card);
+        }
+      }
+      document.getElementById('quests-overlay').classList.remove('hidden');
+    }
+
+    // --- PERSISTENT LOCALSTORAGE AUTO-SAVE ---
+    const SAVE_KEY = 'miramagia_valley_save_v1';
+    function saveGameState() {
+      try {
+        const data = {
+          gold, mana, mageLevel, mageXP, clientsServed, treeWaterCount,
+          buildingLevels, seeds, harvestInv, mageOutfit, ownedOutfits,
+          carnivalStats, completedChapterQuests, clientOrders, clientOrderSeq
+        };
+        localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      } catch (_) {}
+    }
+    function loadGameState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (typeof d.gold === 'number') gold = d.gold;
+        if (typeof d.mana === 'number') mana = d.mana;
+        if (typeof d.mageLevel === 'number') mageLevel = Math.max(1, d.mageLevel);
+        if (typeof d.mageXP === 'number') mageXP = Math.max(0, d.mageXP);
+        if (typeof d.clientsServed === 'number') clientsServed = d.clientsServed;
+        if (typeof d.treeWaterCount === 'number') treeWaterCount = d.treeWaterCount;
+        if (typeof d.clientOrderSeq === 'number') clientOrderSeq = d.clientOrderSeq;
+        if (d.buildingLevels) Object.assign(buildingLevels, d.buildingLevels);
+        if (d.seeds) Object.assign(seeds, d.seeds);
+        if (d.harvestInv) Object.assign(harvestInv, d.harvestInv);
+        if (d.mageOutfit) Object.assign(mageOutfit, d.mageOutfit);
+        if (d.ownedOutfits) Object.assign(ownedOutfits, d.ownedOutfits);
+        if (d.carnivalStats) Object.assign(carnivalStats, d.carnivalStats);
+        if (d.completedChapterQuests) Object.assign(completedChapterQuests, d.completedChapterQuests);
+        if (Array.isArray(d.clientOrders) && d.clientOrders.length === 3) clientOrders = d.clientOrders;
+      } catch (_) {}
+    }
 
     const BUILDINGS_CONFIG = {
       store: {
@@ -3582,6 +4124,8 @@
       document.getElementById('upgrade-overlay').classList.add('hidden');
       document.getElementById('clear-overlay').classList.add('hidden');
       document.getElementById('fair-overlay').classList.add('hidden');
+      document.getElementById('emma-overlay').classList.add('hidden');
+      document.getElementById('quests-overlay').classList.add('hidden');
       pendingClearTile = null;
     }
 
@@ -3602,8 +4146,8 @@
         popAnims.push({ mesh: villageTreeObj, targetScale: sc, t: 0.45 });
       }
       chime(660, 0.28); setTimeout(() => chime(880, 0.35), 110);
-      renderSeedBar();
-      showToast(`🌳 Merci d'avoir arrosé l'Arbre du Village (Niv. ${treeWaterCount + 1}) ! +15 🪙 & +5 🔮`);
+      addXP(15);
+      showToast(`🌳 Merci d'avoir arrosé l'Arbre du Village (Niv. ${treeWaterCount + 1}) ! +15 🪙, +5 🔮 & +15 XP`);
     }
 
     function openWheelModal() {
@@ -3643,9 +4187,9 @@
         const win = prizes[Math.floor(Math.random() * prizes.length)];
         win.fn();
         chime(580, 0.2); setTimeout(() => chime(880, 0.35), 140);
-        renderSeedBar();
+        addXP(12);
         closeAllModals();
-        showToast(`🎡 La Roue s'arrête sur : ${win.msg}`);
+        showToast(`🎡 La Roue s'arrête sur : ${win.msg} (+12 ⭐ XP)`);
       };
       act.appendChild(spinBtn);
       document.getElementById('fair-overlay').classList.remove('hidden');
@@ -3914,10 +4458,18 @@
       document.getElementById('mana-val').textContent = mana;
       document.getElementById('inv-val').textContent = getTotalHarvest();
       document.getElementById('inv-max').textContent = getStorageMax();
+      const lvlEl = document.getElementById('lvl-val');
+      const mlvlEl = document.getElementById('menu-lvl-val');
+      const xpBar = document.getElementById('xp-pill-bar');
+      if (lvlEl) lvlEl.textContent = mageLevel;
+      if (mlvlEl) mlvlEl.textContent = `Niv. ${mageLevel}`;
+      if (xpBar) xpBar.style.width = `${Math.min(100, Math.round((mageXP / xpForNextLevel(mageLevel)) * 100))}%`;
       const imv = document.getElementById('inv-menu-val');
       const imm = document.getElementById('inv-menu-max');
       if (imv) imv.textContent = getTotalHarvest();
       if (imm) imm.textContent = getStorageMax();
+      refreshClientIndicators();
+      saveGameState();
       const bar = document.getElementById('seed-bar');
       bar.innerHTML = '';
       for (const p of PLANT_CATALOG) {
@@ -3988,8 +4540,8 @@
       setCam(...getBuildingCam(id));
       chime(520, 0.25);
       setTimeout(() => chime(780, 0.35), 110);
-      showToast(`✨ ${cfg.icon} ${cfg.name} amélioré au Niv. ${buildingLevels[id]} (${next.title}) !`);
-      renderSeedBar();
+      addXP(45);
+      showToast(`✨ ${cfg.icon} ${cfg.name} amélioré au Niv. ${buildingLevels[id]} (${next.title}) ! (+45 ⭐ XP)`);
       openUpgrades();
     }
 
@@ -4118,6 +4670,24 @@
     document.getElementById('btn-close-upgrade').onclick = closeAllModals;
     document.getElementById('btn-close-clear').onclick = closeAllModals;
     document.getElementById('btn-close-fair').onclick = closeAllModals;
+    document.getElementById('btn-close-emma').onclick = closeAllModals;
+    document.getElementById('btn-close-quests').onclick = closeAllModals;
+    document.getElementById('emma-tab-robe').onclick = () => openEmmaBoutique('robe');
+    document.getElementById('emma-tab-hat').onclick  = () => openEmmaBoutique('hat');
+    document.getElementById('emma-tab-orb').onclick  = () => openEmmaBoutique('orb');
+    document.getElementById('emma-tab-hair').onclick = () => openEmmaBoutique('hair');
+    document.getElementById('qtab-clients').onclick  = () => openQuestsModal('clients');
+    document.getElementById('qtab-chapter').onclick  = () => openQuestsModal('chapter');
+    document.getElementById('btn-lvl-pill').onclick  = () => { closeHudMenus(); openQuestsModal('clients'); };
+    document.getElementById('btn-quests-menu').onclick = () => { closeHudMenus(); openQuestsModal('clients'); };
+    document.getElementById('btn-emma-menu').onclick = () => { closeHudMenus(); openEmmaBoutique('robe'); };
+    document.getElementById('btn-reset-save').onclick = () => {
+      closeHudMenus();
+      if (confirm('Réinitialiser ta sauvegarde Miramagia et recommencer au Niveau 1 ?')) {
+        localStorage.removeItem(SAVE_KEY);
+        location.reload();
+      }
+    };
     document.getElementById('btn-cancel-clear').onclick = closeAllModals;
     document.getElementById('btn-confirm-clear').onclick = () => {
       if (!pendingClearTile || !pendingClearTile.obstacle) return;
@@ -4130,13 +4700,14 @@
       td.pad.material.visible = true;
       closeAllModals();
       chime(460, 0.24);
-      renderSeedBar();
-      showToast(`🪓 ${info.icon} ${info.name} défriché (-🪙 ${info.cost}) !`);
+      addXP(12);
+      showToast(`🪓 ${info.icon} ${info.name} défriché (-🪙 ${info.cost}, +12 ⭐ XP) !`);
     };
     document.getElementById('btn-inv-pill').onclick = openStorage;
     document.getElementById('btn-upgrades').onclick = () => { closeHudMenus(); openUpgrades(); };
     document.getElementById('btn-storage-go-sell').onclick = () => openShop('sell');
     document.getElementById('btn-storage-go-upg').onclick = openUpgrades;
+    loadGameState();
     renderSeedBar();
 
     // =========================================================================
@@ -4235,6 +4806,7 @@
               return;
             }
             const mGain = getManaReward(spec);
+            const xpGain = Math.max(8, Math.round(spec.sellPrice * 0.45));
             harvestInv[spec.id] = (harvestInv[spec.id] || 0) + spec.yieldQty;
             carnivalStats.harvestCount++;
             mana += mGain;
@@ -4244,8 +4816,8 @@
             if (idx >= 0) plantedFlowers.splice(idx, 1);
             td.plantObj = null; td.readyRing = null; td.mature = false;
             chime(880, 0.35);
-            showToast(`📦 Stocké dans le Store House : +${spec.yieldQty}× ${spec.icon} ${spec.name}${mGain ? ` (+${mGain} 🔮)` : ''}`);
-            renderSeedBar();
+            addXP(xpGain);
+            showToast(`📦 Récolté : +${spec.yieldQty}× ${spec.icon} ${spec.name}${mGain ? ` (+${mGain} 🔮)` : ''} · +${xpGain} ⭐ XP`);
           } else {
             const left = Math.ceil((td.plantSpec.growTime / getGrowSpeed()) * (1 - td.progress));
             showToast(`🌱 ${td.plantSpec.name} pousse encore (${left}s)...`);
@@ -4265,7 +4837,7 @@
           td.plantObj = mesh; td.plantSpec = spec; td.progress = 0; td.mature = false;
           plantedFlowers.push(td);
           chime(620, 0.22);
-          renderSeedBar();
+          addXP(4);
         }
         return;
       }
@@ -4555,6 +5127,14 @@
       }
       if (maypoleFlag) {
         maypoleFlag.rotation.y = Math.sin(t * 2.8) * 0.22;
+      }
+      // Gentle idle animation + floating spinning quest diamonds for our 3D Client NPCs at the farm gate!
+      for (const ca of clientNpcActors) {
+        ca.grp.position.y = ca.baseY + Math.sin(t * 2.4 + ca.phase) * 0.035;
+        if (ca.grp.userData && ca.grp.userData.indicator) {
+          ca.grp.userData.indicator.position.y = 2.02 + Math.sin(t * 3.6 + ca.phase) * 0.12;
+          ca.grp.userData.indicator.rotation.y = t * 2.2 + ca.phase;
+        }
       }
 
       // =======================================================================
