@@ -295,7 +295,7 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color('#a8d4f0');
-    scene.fog = new THREE.Fog('#c8e2f5', 115, 295);
+    scene.fog = new THREE.Fog('#c8e2f5', 165, 390);
 
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -322,7 +322,7 @@
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.camera.near = 5; sun.shadow.camera.far = 230;
-    const sd = 72;
+    const sd = 92;
     sun.shadow.camera.left = -sd; sun.shadow.camera.right = sd;
     sun.shadow.camera.top = sd; sun.shadow.camera.bottom = -sd;
     sun.shadow.bias = -0.0005;
@@ -1886,7 +1886,7 @@
           handled.add(node); // Handled by exact open-gate wall segments & corner towers above!
           return;
         }
-        if (n.startsWith('Tree_') || n.startsWith('Blossom_Tree_')) {
+        if (n.startsWith('Tree_') || n.startsWith('OuterTree_') || n.startsWith('Blossom_Tree_')) {
           node.getWorldPosition(wp);
           circleColliders.push({ x: wp.x, z: wp.z, r: 0.62 });
           handled.add(node);
@@ -1932,120 +1932,7 @@
     }
 
     // =========================================================================
-    // 5B. DENSE SURROUNDING ALPINE FOREST BORDER (Encloses all open valley edges!)
-    // =========================================================================
-    function buildSurroundingAlpineForest() {
-      // 1. Tight outer forest floor apron ending RIGHT under the outer treeline (seamlessly matching clean meadow grass!)
-      const apronTex = makePaintedFoliageMat('#507b32', '#64913c', '#3c6125', 808);
-      apronTex.map.repeat.set(16, 6);
-      apronTex.bumpMap.repeat.set(16, 6);
-      const skirtMat = apronTex;
-      const apronPanels = [
-        { w: 168, d: 28, x:   0, z:  59 }, // South forest apron (z: 45 .. 73, covered by trees!)
-        { w: 168, d: 18, x:   0, z: -54 }, // North behind cliffs (z: -63 .. -45)
-        { w:  26, d: 90, x: -73, z:   0 }, // West forest apron (x: -86 .. -60, covered by trees!)
-        { w:  26, d: 90, x:  73, z:   0 }, // East forest apron (x: +60 .. +86, covered by trees!)
-      ];
-      for (const ap of apronPanels) {
-        const g = new THREE.PlaneGeometry(ap.w, ap.d);
-        g.rotateX(-Math.PI / 2);
-        const m = new THREE.Mesh(g, skirtMat);
-        m.position.set(ap.x, 3.82, ap.z);
-        m.receiveShadow = true;
-        scene.add(m);
-      }
-
-      // Extended river turquoise strips fading naturally into the cloud bank beyond the forest!
-      const extWaterMat = new THREE.MeshStandardMaterial({ color: '#1b8ea6', roughness: 0.16, metalness: 0.15 });
-      const wRiver = new THREE.Mesh(new THREE.PlaneGeometry(26, 9.5), extWaterMat);
-      wRiver.rotation.x = -Math.PI / 2; wRiver.position.set(-73, 3.86, -21.8); scene.add(wRiver);
-      const eRiver = new THREE.Mesh(new THREE.PlaneGeometry(26, 9.5), extWaterMat);
-      eRiver.rotation.x = -Math.PI / 2; eRiver.position.set( 73, 3.86, -12.2); scene.add(eRiver);
-      const sCreek = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 28), extWaterMat);
-      sCreek.rotation.x = -Math.PI / 2; sCreek.position.set(-28.5, 3.86, 59); scene.add(sCreek);
-
-      // 2. UNIFIED 4-TIER ALPINE TREES matching the EXACT geometry & hand-painted materials of ALL interior GLB trees!
-      const rand = seededRand(9901);
-      const spots = [];
-
-      // South forest wall (z in [43.8 .. 71], x in [-84 .. 84])
-      for (let i = 0; i < 210; i++) {
-        const x = -84 + rand() * 168;
-        const z = 44.2 + Math.pow(rand(), 0.85) * 25.0;
-        if (Math.abs(x - (-28.5)) < 2.8 && z < 56) continue;
-        spots.push({ x, z, sc: 0.82 + rand() * 0.44, sy: 0.92 + rand() * 0.22, larch: rand() < 0.22 });
-      }
-      // West forest wall (x in [-83 .. -57.8], z in [-44 .. 46])
-      for (let i = 0; i < 130; i++) {
-        const x = -58.0 - Math.pow(rand(), 0.85) * 24.0;
-        const z = -43.0 + rand() * 88.0;
-        if (Math.abs(z - (-21.8)) < 5.2) continue;
-        spots.push({ x, z, sc: 0.82 + rand() * 0.44, sy: 0.92 + rand() * 0.22, larch: rand() < 0.20 });
-      }
-      // East forest wall (x in [57.8 .. 83], z in [-44 .. 46])
-      for (let i = 0; i < 130; i++) {
-        const x = 58.0 + Math.pow(rand(), 0.85) * 24.0;
-        const z = -43.0 + rand() * 88.0;
-        if (Math.abs(z - (-12.2)) < 5.2) continue;
-        spots.push({ x, z, sc: 0.82 + rand() * 0.44, sy: 0.92 + rand() * 0.22, larch: rand() < 0.20 });
-      }
-      // Tight front-row inner treeline right along x = ±57.4 and z = +43.8
-      for (let x = -56; x <= 56; x += 3.2) {
-        if (Math.abs(x - (-28.5)) < 3.0) continue;
-        spots.push({ x: x + (rand() - 0.5) * 1.1, z: 43.9 + rand() * 1.2, sc: 0.80 + rand() * 0.36, sy: 0.92 + rand() * 0.18, larch: rand() < 0.20 });
-      }
-      for (let z = -34; z <= 42; z += 3.3) {
-        if (Math.abs(z - (-21.8)) > 5.0)
-          spots.push({ x: -57.6 - rand() * 1.2, z: z + (rand() - 0.5) * 1.0, sc: 0.80 + rand() * 0.36, sy: 0.92 + rand() * 0.18, larch: rand() < 0.18 });
-        if (Math.abs(z - (-12.2)) > 5.0)
-          spots.push({ x:  57.6 + rand() * 1.2, z: z + (rand() - 0.5) * 1.0, sc: 0.80 + rand() * 0.36, sy: 0.92 + rand() * 0.18, larch: rand() < 0.18 });
-      }
-
-      const spruces = spots.filter(s => !s.larch);
-      const larches = spots.filter(s => s.larch);
-
-      // EXACT 4-tier proportions matching Blender's Proto_Spruce_Mesh & Proto_Larch_Mesh 1:1!
-      const trunkGeo = new THREE.CylinderGeometry(0.14, 0.24, 1.80, 7);
-      const tier1Geo = new THREE.ConeGeometry(1.45, 1.85, 8);
-      const tier2Geo = new THREE.ConeGeometry(1.18, 1.65, 8);
-      const tier3Geo = new THREE.ConeGeometry(0.88, 1.45, 8);
-      const tier4Geo = new THREE.ConeGeometry(0.52, 1.15, 8);
-      [trunkGeo, tier1Geo, tier2Geo, tier3Geo, tier4Geo].forEach(g => ensureTriplanarUVs(g, 2.4));
-
-      function buildInstancedTrees(list, mat1, mat2) {
-        if (list.length === 0) return;
-        const mTrunk = new THREE.InstancedMesh(trunkGeo, UNIFIED_MATS.Mat_Timber, list.length);
-        const mT1    = new THREE.InstancedMesh(tier1Geo, mat1, list.length);
-        const mT2    = new THREE.InstancedMesh(tier2Geo, mat2, list.length);
-        const mT3    = new THREE.InstancedMesh(tier3Geo, mat1, list.length);
-        const mT4    = new THREE.InstancedMesh(tier4Geo, mat2, list.length);
-        const dummy  = new THREE.Object3D();
-
-        list.forEach((p, idx) => {
-          const baseY = 3.70;
-          const sc = p.sc, sy = sc * p.sy;
-          const ry = (idx * 2.39996) % (Math.PI * 2);
-
-          dummy.rotation.set(0, ry, 0);
-          dummy.scale.set(sc, sy, sc);
-          dummy.position.set(p.x, baseY + 0.75 * sy, p.z); dummy.updateMatrix(); mTrunk.setMatrixAt(idx, dummy.matrix);
-          dummy.position.set(p.x, baseY + 1.65 * sy, p.z); dummy.updateMatrix(); mT1.setMatrixAt(idx, dummy.matrix);
-          dummy.position.set(p.x, baseY + 2.70 * sy, p.z); dummy.updateMatrix(); mT2.setMatrixAt(idx, dummy.matrix);
-          dummy.position.set(p.x, baseY + 3.65 * sy, p.z); dummy.updateMatrix(); mT3.setMatrixAt(idx, dummy.matrix);
-          dummy.position.set(p.x, baseY + 4.45 * sy, p.z); dummy.updateMatrix(); mT4.setMatrixAt(idx, dummy.matrix);
-        });
-        [mTrunk, mT1, mT2, mT3, mT4].forEach(m => {
-          m.castShadow = true; m.receiveShadow = true;
-          scene.add(m);
-        });
-      }
-
-      buildInstancedTrees(spruces, UNIFIED_MATS.Mat_Spruce_Dark, UNIFIED_MATS.Mat_Spruce_Mid);
-      buildInstancedTrees(larches, UNIFIED_MATS.Mat_Larch_Gold,  UNIFIED_MATS.Mat_Larch_Amber);
-    }
-
-    // =========================================================================
-    // 5C. DREAMY DRIFTING 3D SEA OF CLOUDS ("MER DE NUAGES") AROUND THE FOREST!
+    // 5C. DREAMY DRIFTING 3D SEA OF CLOUDS ("MER DE NUAGES") AROUND THE UNIFIED 176x136m BLENDER FOREST!
     // =========================================================================
     let cloudSeaGroup = null;
     let cloudSeaMatTop = null;
@@ -2058,12 +1945,12 @@
 
       // 1. Soft infinite cloud-sea horizon floor sitting below the cloud puffs (zero void anywhere!)
       cloudFloorMat = new THREE.MeshBasicMaterial({ color: '#dcebf7' });
-      const cloudFloor = new THREE.Mesh(new THREE.PlaneGeometry(720, 720), cloudFloorMat);
+      const cloudFloor = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), cloudFloorMat);
       cloudFloor.rotation.x = -Math.PI / 2;
       cloudFloor.position.set(0, 1.2, 0);
       cloudSeaGroup.add(cloudFloor);
 
-      // 2. Fluffy Volumetric 3D Cloud Puffs hugging the exact outer treeline & Dolomites cliffs!
+      // 2. Fluffy Volumetric 3D Cloud Puffs hugging the exact outer edge of our 176x136m Blender terrain!
       cloudSeaMatTop = new THREE.MeshStandardMaterial({
         color: '#ffffff', emissive: '#dbeafe', emissiveIntensity: 0.22, roughness: 0.94, metalness: 0.0
       });
@@ -2089,33 +1976,33 @@
         }
       }
 
-      // South Cloud Sea hugging z = 67 .. 135 (right where the pine trees end!)
-      for (let i = 0; i < 42; i++) {
-        const x = -135 + (i / 41) * 270 + (rand() - 0.5) * 8;
-        addCloudCluster(x, 4.4 + rand() * 1.6, 70 + rand() * 14, 7.5 + rand() * 4.5, false);
-        addCloudCluster(x + (rand() - 0.5) * 10, 3.2 + rand() * 1.4, 92 + rand() * 36, 11.0 + rand() * 6.5, true);
+      // South Cloud Sea hugging z = 71 .. 142 (right where the unified Blender pine forest ends!)
+      for (let i = 0; i < 44; i++) {
+        const x = -145 + (i / 43) * 290 + (rand() - 0.5) * 8;
+        addCloudCluster(x, 5.2 + rand() * 1.8, 73 + rand() * 14, 8.0 + rand() * 4.5, false);
+        addCloudCluster(x + (rand() - 0.5) * 10, 3.6 + rand() * 1.5, 96 + rand() * 38, 12.0 + rand() * 6.5, true);
       }
-      // West Cloud Sea hugging x = -140 .. -80
-      for (let i = 0; i < 30; i++) {
-        const z = -72 + (i / 29) * 155 + (rand() - 0.5) * 8;
-        addCloudCluster(-82 - rand() * 14, 4.4 + rand() * 1.8, z, 7.5 + rand() * 4.5, false);
-        addCloudCluster(-104 - rand() * 34, 3.2 + rand() * 1.6, z, 11.5 + rand() * 6.5, true);
+      // West Cloud Sea hugging x = -148 .. -86
+      for (let i = 0; i < 32; i++) {
+        const z = -76 + (i / 31) * 165 + (rand() - 0.5) * 8;
+        addCloudCluster(-88 - rand() * 14, 5.2 + rand() * 1.8, z, 8.0 + rand() * 4.5, false);
+        addCloudCluster(-112 - rand() * 34, 3.6 + rand() * 1.6, z, 12.0 + rand() * 6.5, true);
       }
-      // East Cloud Sea hugging x = +80 .. +140
-      for (let i = 0; i < 30; i++) {
-        const z = -72 + (i / 29) * 155 + (rand() - 0.5) * 8;
-        addCloudCluster(82 + rand() * 14, 4.4 + rand() * 1.8, z, 7.5 + rand() * 4.5, false);
-        addCloudCluster(104 + rand() * 34, 3.2 + rand() * 1.6, z, 11.5 + rand() * 6.5, true);
+      // East Cloud Sea hugging x = +86 .. +148
+      for (let i = 0; i < 32; i++) {
+        const z = -76 + (i / 31) * 165 + (rand() - 0.5) * 8;
+        addCloudCluster(88 + rand() * 14, 5.2 + rand() * 1.8, z, 8.0 + rand() * 4.5, false);
+        addCloudCluster(112 + rand() * 34, 3.6 + rand() * 1.6, z, 12.0 + rand() * 6.5, true);
       }
-      // North Cloud Bank behind the towering Dolomites peaks (z = -115 .. -52) + few high alpine mist wisps!
-      for (let i = 0; i < 34; i++) {
-        const x = -130 + (i / 33) * 260 + (rand() - 0.5) * 8;
-        addCloudCluster(x, 5.8 + rand() * 3.5, -56 - rand() * 18, 8.5 + rand() * 5.0, false);
-        addCloudCluster(x, 4.2 + rand() * 2.5, -82 - rand() * 32, 12.0 + rand() * 6.5, true);
+      // North Cloud Bank behind the towering 176m Dolomites peaks (z = -124 .. -62)
+      for (let i = 0; i < 36; i++) {
+        const x = -140 + (i / 35) * 280 + (rand() - 0.5) * 8;
+        addCloudCluster(x, 6.8 + rand() * 3.5, -65 - rand() * 18, 9.0 + rand() * 5.0, false);
+        addCloudCluster(x, 4.8 + rand() * 2.5, -92 - rand() * 32, 12.5 + rand() * 6.5, true);
       }
       // 7 High drifting alpine sky clouds hovering softly above the distant Dolomites ridge
       for (let i = 0; i < 7; i++) {
-        addCloudCluster(-85 + i * 28 + (rand() - 0.5) * 10, 22 + rand() * 6, -54 - rand() * 20, 6.2 + rand() * 3.0, false);
+        addCloudCluster(-90 + i * 30 + (rand() - 0.5) * 10, 24 + rand() * 6, -64 - rand() * 20, 6.5 + rand() * 3.0, false);
       }
 
       const puffGeo = new THREE.IcosahedronGeometry(1.0, 2);
@@ -2500,7 +2387,7 @@
 
       // Apply crisp world-scale triplanar UVs once per unique geometry so hand-painted textures tile seamlessly!
       if (!harmonizedGeos.has(node.geometry)) {
-        const isTree = n.startsWith('Tree_') || pn.startsWith('Tree_') || n.startsWith('Blossom_') || pn.startsWith('Blossom_') || n.startsWith('Village_Hero_Tree') || pn.startsWith('Village_Hero_Tree');
+        const isTree = n.startsWith('Tree_') || pn.startsWith('Tree_') || n.startsWith('OuterTree_') || pn.startsWith('OuterTree_') || n.startsWith('Blossom_') || pn.startsWith('Blossom_') || n.startsWith('Village_Hero_Tree') || pn.startsWith('Village_Hero_Tree');
         const isRoof = (node.material.name || '').startsWith('Mat_Roof_');
         const tileScale = isRoof ? 1.85 : (isTree ? 2.4 : 2.3);
         ensureTriplanarUVs(node.geometry, tileScale);
@@ -2901,7 +2788,6 @@
         populateNeighborFarms();
         wireValleyLandmarks();
         buildStaticWallAndValleyColliders();
-        buildSurroundingAlpineForest();
         buildCloudSea();
 
         // Spawn your playable 3D Miramagia Mage right at the entrance of YOUR farm!
