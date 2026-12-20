@@ -2446,12 +2446,18 @@
       Mat_Roof_Emerald:  makePaintedShingleMat('#2d7a47', '#3f995d', '#1b522e', 634),
       Mat_Roof_Magenta:  makePaintedShingleMat('#b33b7a', '#cf5394', '#7a2251', 635),
       Mat_Roof_Teal:     makePaintedShingleMat('#2a8280', '#3ca19e', '#1a5755', 636),
-      // Unified Alpine Foliage (EXACT same materials for Interior GLB Trees & Outer Perimeter Forest!)
-      Mat_Spruce_Dark:   makePaintedFoliageMat('#23542a', '#316e38', '#15381b', 701),
-      Mat_Spruce_Mid:    makePaintedFoliageMat('#316b34', '#438742', '#1f4a23', 702),
-      Mat_Larch_Gold:    makePaintedFoliageMat('#cf9627', '#e6b242', '#9c6b14', 703),
-      Mat_Larch_Amber:   makePaintedFoliageMat('#b5751d', '#cf8e30', '#824e0d', 704),
+      // Unified 3-Tone Botanical Alpine Foliage & Bark (Matching our Sculpted Blender Trees!)
+      Mat_Spruce_Dark:   makePaintedFoliageMat('#1a4222', '#26592e', '#0f2b15', 701),
+      Mat_Spruce_Mid:    makePaintedFoliageMat('#285e2e', '#3a783c', '#1a421f', 702),
+      Mat_Spruce_Tip:    makePaintedFoliageMat('#3d7a36', '#559946', '#285723', 706),
+      Mat_Bark_Larch:    makePaintedWoodMat(24, 42, 34, 707, 0.88),
+      Mat_Larch_Amber:   makePaintedFoliageMat('#a66316', '#c27b25', '#73400a', 704),
+      Mat_Larch_Gold:    makePaintedFoliageMat('#d49724', '#ebb43f', '#9c6a12', 703),
+      Mat_Larch_Sun:     makePaintedFoliageMat('#edb838', '#ffe066', '#ba8718', 708),
+      Mat_Bark_Cherry:   makePaintedWoodMat(10, 38, 22, 709, 0.84),
+      Mat_Blossom_Deep:  makePaintedFoliageMat('#c46284', '#de7fa0', '#964260', 715),
       Mat_Blossom:       makePaintedFoliageMat('#e694af', '#f7bdd0', '#bd6683', 705),
+      Mat_Blossom_Lt:    makePaintedFoliageMat('#fad7e3', '#fff0f5', '#deabbd', 716),
       // Unified 9x9 Farm Plot Grass & Earth
       Mat_Garden_GrassA: makePaintedFoliageMat('#6ca632', '#82bf3f', '#4e7d21', 710),
       Mat_Garden_GrassB: makePaintedFoliageMat('#5c9129', '#70ab35', '#426b1b', 711),
@@ -2791,6 +2797,35 @@
       }
     }
 
+    function batchInstancedTrees(root) {
+      // Combine all 794+ shared-geometry Blender Tree_* / OuterTree_* primitives into ~8 GPU InstancedMeshes (60 FPS on mobile!)
+      root.updateWorldMatrix(true, true);
+      const buckets = new Map();
+      const toHide = [];
+      root.traverse((node) => {
+        if (!node.isMesh || !node.visible) return;
+        const n = node.name || '';
+        const pn = (node.parent && node.parent.name) ? node.parent.name : '';
+        if (n.startsWith('Tree_') || pn.startsWith('Tree_') || n.startsWith('OuterTree_') || pn.startsWith('OuterTree_')) {
+          const mat = Array.isArray(node.material) ? node.material[0] : node.material;
+          if (!mat || !node.geometry) return;
+          const key = `${node.geometry.uuid}_${mat.uuid}`;
+          if (!buckets.has(key)) buckets.set(key, { geo: node.geometry, mat, matrices: [] });
+          buckets.get(key).matrices.push(node.matrixWorld.clone());
+          toHide.push(node);
+        }
+      });
+      for (const m of toHide) m.visible = false;
+      for (const b of buckets.values()) {
+        const im = new THREE.InstancedMesh(b.geo, b.mat, b.matrices.length);
+        for (let i = 0; i < b.matrices.length; i++) im.setMatrixAt(i, b.matrices[i]);
+        im.instanceMatrix.needsUpdate = true;
+        im.castShadow = true;
+        im.receiveShadow = true;
+        scene.add(im);
+      }
+    }
+
     // Load the Blender-built Dolomites Miramagia RPG Valley GLB!
     const gltfLoader = new GLTFLoader();
     const texLoader = new THREE.TextureLoader();
@@ -2870,6 +2905,7 @@
         populateNeighborFarms();
         wireValleyLandmarks();
         buildStaticWallAndValleyColliders();
+        batchInstancedTrees(valleyRoot);
         buildCloudSea();
 
         // Spawn your playable 3D Miramagia Mage right at the entrance of YOUR farm!
