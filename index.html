@@ -1955,6 +1955,15 @@
       ];
       for (const ch of villageFences) addWallChainCollider(ch, 0.22);
 
+      // 3b. Individual small circle colliders for City Plaza Cafe Tables & Street Lanterns (keeps Plaza 100% open!)
+      for (const [u, v, r] of [
+        [0.488, 0.252, 0.52], [0.494, 0.185, 0.52],
+        [0.484, 0.306, 0.20], [0.512, 0.306, 0.20], [0.482, 0.208, 0.20], [0.544, 0.258, 0.20],
+      ]) {
+        const [px, pz] = uvToXZ(u, v);
+        circleColliders.push({ x: px, z: pz, r });
+      }
+
       // 4. Register every GLB Tree, Boulder, House, City Shop, Carnival Tent & Neighbor Building!
       const handled = new Set();
       valleyRoot.traverse((node) => {
@@ -1964,8 +1973,14 @@
         const n = node.name;
         const wp = new THREE.Vector3();
 
-        if (n.startsWith('Town_Walls_and_Towers')) {
-          handled.add(node); // Handled by exact open-gate wall segments & corner towers above!
+        if (n.startsWith('Town_Walls_and_Towers') || n.startsWith('City_Plaza_Props')) {
+          handled.add(node); // Handled by exact open-gate wall segments / individual plaza prop circles!
+          return;
+        }
+        if (n.startsWith('City_Plaza_Unicorn')) {
+          node.getWorldPosition(wp);
+          circleColliders.push({ x: wp.x, z: wp.z, r: 0.62 });
+          handled.add(node);
           return;
         }
         if (n.startsWith('Tree_') || n.startsWith('OuterTree_') || n.startsWith('Blossom_Tree_')) {
@@ -2790,6 +2805,7 @@
         ['City_EmmaBoutique',      "👗 Boutique Magique d'Emma",                    () => { chime(620, 0.22); showToast("👗 Boutique Magique d'Emma : tenues enchantées de mage bientôt disponibles !"); }],
         ['City_EmilioSalon',       "💇 Salon de Coiffure d'Emilio",                 () => { chime(620, 0.22); showToast("💇 Salon d'Emilio : coupe magique garantie ! (+2 🔮 de charisme)"); mana += 2; renderSeedBar(); }],
         ['City_DreamWorkshop',     "🌙 Atelier des Rêves d'Éveline",                () => { chime(620, 0.22); showToast("🌙 Atelier d'Éveline : décorations du Monde des Rêves bientôt disponibles !"); }],
+        ['City_Plaza_Unicorn',     "🦄 Licorne Magique de Miramagia (+3 🔮)",       () => { chime(880, 0.35); mana += 3; renderSeedBar(); showToast("🦄 La Licorne de la place scintille et t'offre +3 🔮 de Mana !"); }],
       ];
       for (const [objName, label, fn] of cityBindings) {
         const obj = valleyRoot.getObjectByName(objName);
