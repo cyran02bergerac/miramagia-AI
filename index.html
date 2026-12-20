@@ -15,45 +15,102 @@
     #wrap { position: fixed; inset: 0; }
     canvas { display: block; width: 100%; height: 100%; }
 
+    /* Compact 1-Line Top HUD (Desktop & Mobile!) */
     .topbar {
-      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-      display: flex; align-items: center; gap: 7px; flex-wrap: wrap; justify-content: center;
-      background: rgba(20, 28, 18, 0.84); backdrop-filter: blur(10px);
-      border: 1px solid rgba(253, 230, 138, 0.30); border-radius: 14px;
-      padding: 8px 13px; z-index: 10; box-shadow: 0 8px 24px rgba(0,0,0,0.34);
-      max-width: 96vw;
+      position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+      background: rgba(18, 26, 17, 0.86); backdrop-filter: blur(10px);
+      border: 1px solid rgba(253, 230, 138, 0.30); border-radius: 12px;
+      padding: 5px 9px; z-index: 20; box-shadow: 0 6px 20px rgba(0,0,0,0.34);
+      max-width: calc(100vw - 56px);
+      transition: opacity 0.2s, transform 0.2s;
     }
     .title {
-      font-size: 13px; font-weight: 800; color: #fde68a;
-      padding-right: 9px; border-right: 1px solid rgba(255,255,255,0.16);
+      font-size: 12px; font-weight: 800; color: #fde68a; white-space: nowrap;
+      padding-right: 7px; border-right: 1px solid rgba(255,255,255,0.16);
     }
     .btn {
-      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
-      color: #f1f5f9; padding: 5px 10px; border-radius: 8px;
-      font-size: 12px; font-weight: 600; cursor: pointer;
+      background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.16);
+      color: #f1f5f9; padding: 5px 9px; border-radius: 8px;
+      font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 4px;
     }
-    .btn:hover { background: rgba(255,255,255,0.18); }
+    .btn:hover { background: rgba(255,255,255,0.19); }
     .btn.active { background: #d97706; border-color: #fde68a; color: #fff; }
+    .btn.walk-on { background: #0284c7; border-color: #7dd3fc; color: #fff; box-shadow: 0 0 10px rgba(56,189,248,0.45); }
+
+    /* Dropdown Menus anchored cleanly below the 1-line HUD */
+    .hud-dd { position: relative; }
+    .hud-menu {
+      position: absolute; top: calc(100% + 8px); left: 0;
+      min-width: 175px; display: flex; flex-direction: column; gap: 4px;
+      background: rgba(18, 26, 17, 0.95); backdrop-filter: blur(12px);
+      border: 1px solid rgba(253, 230, 138, 0.38); border-radius: 12px;
+      padding: 6px; z-index: 35; box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+    }
+    .hud-menu.hidden { display: none; }
+    .hud-menu .btn { width: 100%; justify-content: flex-start; padding: 7px 10px; font-size: 12.5px; }
+
+    /* Always-visible Hide/Show HUD Eye Button (top-right) */
+    #btn-toggle-hud {
+      position: fixed; top: 10px; right: 10px; z-index: 25;
+      width: 36px; height: 36px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(18, 26, 17, 0.86); backdrop-filter: blur(10px);
+      border: 1px solid rgba(253, 230, 138, 0.38); color: #fde68a;
+      font-size: 16px; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.34);
+    }
+    #btn-toggle-hud:hover { background: rgba(34, 48, 32, 0.95); }
+
+    /* HUD Hidden State -> 100% Pure Unobstructed 3D Valley! */
+    body.hud-hidden .topbar,
+    body.hud-hidden .hint-bar,
+    body.hud-hidden .controls-chip {
+      opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(-12px);
+    }
+    body.hud-hidden .hint-bar { transform: translateX(-50%) translateY(14px); }
+    body.hud-hidden .controls-chip { transform: translateY(14px); }
 
     .hint-bar {
-      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-      display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
-      background: rgba(20, 28, 18, 0.88); backdrop-filter: blur(10px);
-      border: 1px solid rgba(253, 230, 138, 0.3); border-radius: 14px;
-      padding: 8px 14px; font-size: 12px; color: #e2e8f0; z-index: 10;
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 5px; flex-wrap: nowrap;
+      overflow-x: auto; scrollbar-width: none; max-width: 96vw;
+      background: rgba(18, 26, 17, 0.88); backdrop-filter: blur(10px);
+      border: 1px solid rgba(253, 230, 138, 0.3); border-radius: 12px;
+      padding: 5px 8px; font-size: 12px; color: #e2e8f0; z-index: 10;
+      transition: opacity 0.2s, transform 0.2s;
     }
+    .hint-bar::-webkit-scrollbar { display: none; }
     .seed-btn {
       background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
-      color: #f8fafc; padding: 5px 10px; border-radius: 9px;
-      font-size: 12px; font-weight: 700; cursor: pointer;
-      display: flex; align-items: center; gap: 5px;
+      color: #f8fafc; padding: 5px 9px; border-radius: 8px;
+      font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 4px;
     }
     .seed-btn:hover { background: rgba(255,255,255,0.18); }
-    .seed-btn.active { background: #b45309; border-color: #fde68a; box-shadow: 0 0 12px rgba(251, 191, 36, 0.45); }
+    .seed-btn.active { background: #b45309; border-color: #fde68a; box-shadow: 0 0 10px rgba(251, 191, 36, 0.45); }
     .seed-btn.empty { opacity: 0.45; }
     .res-pill {
-      background: rgba(0,0,0,0.4); border: 1px solid rgba(253,230,138,0.35);
-      padding: 4px 10px; border-radius: 99px; font-weight: 800; font-size: 12px;
+      background: rgba(0,0,0,0.42); border: 1px solid rgba(253,230,138,0.32);
+      padding: 4px 8px; border-radius: 99px; font-weight: 800; font-size: 11.5px;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .seed-label { display: inline; }
+
+    @media (max-width: 768px) {
+      .topbar { left: 6px; transform: none; max-width: calc(100vw - 52px); gap: 3px; padding: 4px 6px; }
+      body.hud-hidden .topbar { transform: translateY(-14px); }
+      .title { display: none; }
+      .btn { padding: 4px 6px; font-size: 11px; }
+      .res-pill { padding: 3px 5px; font-size: 10.5px; }
+      .seed-label { display: none; }
+      .seed-btn { padding: 5px 7px; font-size: 12px; }
+      .controls-chip { display: none; }
+      .shop-modal { padding: 14px 16px; max-height: 82vh; overflow-y: auto; }
+      .shop-grid { grid-template-columns: 1fr; }
+      .hud-menu { min-width: 165px; }
+      #btn-inv-pill .inv-slash { display: none; }
+      #btn-toggle-hud { right: 6px; width: 34px; height: 34px; }
     }
 
     #loading-badge {
@@ -76,14 +133,14 @@
     #hover-pill.show { opacity: 1; }
 
     #interact-prompt {
-      position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%);
+      position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%);
       background: rgba(18, 28, 22, 0.92); border: 1.5px solid #38bdf8;
-      color: #e0f2fe; padding: 6px 16px; border-radius: 99px;
-      font-size: 12.5px; font-weight: 800; pointer-events: none; z-index: 18;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+      color: #e0f2fe; padding: 6px 14px; border-radius: 99px;
+      font-size: 12px; font-weight: 800; pointer-events: none; cursor: pointer; z-index: 18;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.45); white-space: nowrap;
       opacity: 0; transition: opacity 0.16s;
     }
-    #interact-prompt.show { opacity: 1; }
+    #interact-prompt.show { opacity: 1; pointer-events: auto; }
     .controls-chip {
       position: fixed; bottom: 16px; right: 16px;
       background: rgba(16, 24, 18, 0.78); backdrop-filter: blur(8px);
@@ -181,24 +238,41 @@
     <b>E</b> : Interagir · <b>Clic droit</b> : Aller ici
   </div>
 
+  <button id="btn-toggle-hud" title="Cacher / Afficher le HUD">👁️</button>
+
   <div class="topbar">
-    <span class="title">🌿 MIRAMAGIA 3D VALLEY</span>
-    <button class="btn active" id="btn-iso">🌱 Mon Jardin</button>
-    <button class="btn" id="btn-follow" style="border-color:rgba(56,189,248,0.65);color:#bae6fd;">🧙‍♂️ Perso</button>
-    <button class="btn" id="btn-valley" style="border-color:rgba(163,230,53,0.6);color:#d9f99d;">🗺️ Vallée</button>
-    <button class="btn" id="btn-village" style="border-color:rgba(134,239,172,0.55);color:#bbf7d0;">🏘️ Village</button>
-    <button class="btn" id="btn-fair" style="border-color:rgba(244,114,182,0.6);color:#fbcfe8;">🎪 Forains</button>
-    <button class="btn" id="btn-city" style="border-color:rgba(251,191,36,0.65);color:#fde68a;">🏰 La Ville</button>
-    <button class="btn" id="btn-shop-cam">🛒 Boutique</button>
-    <button class="btn" id="btn-store">📦 Entrepôt</button>
-    <button class="btn" id="btn-upgrades" style="border-color:rgba(147,197,253,0.55);color:#bfdbfe;">🏗️ Améliorer</button>
-    <button class="btn" id="btn-druid">🌿 Druide</button>
-    <button class="btn" id="btn-dragon">🐉 Dragon</button>
-    <button class="btn" id="btn-mana">🔮 Mana</button>
-    <button class="btn" id="btn-sun">☀️ Jour / Crépuscule</button>
-    <span class="res-pill" style="color:#fde047;">🪙 <span id="gold-val">160</span></span>
-    <span class="res-pill" style="color:#38bdf8;">🔮 <span id="mana-val">0</span></span>
-    <span class="res-pill" style="color:#86efac;cursor:pointer;" id="btn-inv-pill" title="Ouvrir l'Entrepôt">📦 <span id="inv-val">0</span>/<span id="inv-max">60</span></span>
+    <span class="title">🌿 MIRAMAGIA</span>
+
+    <div class="hud-dd">
+      <button class="btn" id="dd-views-btn">🗺️ Vues ▾</button>
+      <div class="hud-menu hidden" id="menu-views">
+        <button class="btn active" id="btn-iso">🌱 Mon Jardin</button>
+        <button class="btn" id="btn-follow" style="color:#bae6fd;">🧙‍♂️ Suivre Perso</button>
+        <button class="btn" id="btn-valley" style="color:#d9f99d;">🗺️ Toute la Vallée</button>
+        <button class="btn" id="btn-village" style="color:#bbf7d0;">🏘️ Village</button>
+        <button class="btn" id="btn-fair" style="color:#fbcfe8;">🎪 Forains</button>
+        <button class="btn" id="btn-city" style="color:#fde68a;">🏰 La Ville</button>
+        <button class="btn" id="btn-sun">☀️ Jour / Crépuscule</button>
+      </div>
+    </div>
+
+    <div class="hud-dd">
+      <button class="btn" id="dd-farm-btn">🏗️ Ferme ▾</button>
+      <div class="hud-menu hidden" id="menu-farm">
+        <button class="btn" id="btn-store">📦 Entrepôt</button>
+        <button class="btn" id="btn-upgrades" style="color:#bfdbfe;">🏗️ Améliorer</button>
+        <button class="btn" id="btn-shop-cam">🛒 Boutique & Marché</button>
+        <button class="btn" id="btn-druid">🌿 Résidence Druide</button>
+        <button class="btn" id="btn-dragon">🐉 Antre du Dragon</button>
+        <button class="btn" id="btn-mana">🔮 Cercle de Mana</button>
+      </div>
+    </div>
+
+    <button class="btn" id="btn-walk-mode" title="Mode Balade (taper pour marcher)">🚶</button>
+
+    <span class="res-pill" style="color:#fde047;">🪙<span id="gold-val">160</span></span>
+    <span class="res-pill" style="color:#38bdf8;">🔮<span id="mana-val">0</span></span>
+    <span class="res-pill" style="color:#86efac;cursor:pointer;" id="btn-inv-pill" title="Ouvrir l'Entrepôt">📦<span id="inv-val">0</span><span class="inv-slash">/<span id="inv-max">60</span></span></span>
   </div>
 
   <div id="toast"></div>
@@ -353,7 +427,9 @@
     function showToast(msg) {
       const el = document.getElementById('toast');
       const tb = document.querySelector('.topbar');
-      if (tb) el.style.top = `${Math.round(tb.getBoundingClientRect().bottom + 10)}px`;
+      const hidden = document.body.classList.contains('hud-hidden');
+      if (tb && !hidden) el.style.top = `${Math.round(tb.getBoundingClientRect().bottom + 10)}px`;
+      else el.style.top = '14px';
       el.textContent = msg; el.classList.add('show');
       clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2200);
     }
@@ -3072,14 +3148,14 @@
         const cnt = seeds[p.id] || 0;
         const btn = document.createElement('button');
         btn.className = `seed-btn ${selectedSeed === p.id ? 'active' : ''} ${cnt === 0 ? 'empty' : ''}`;
-        btn.innerHTML = `${p.icon} ${p.name.split(' ')[0]} <span style="color:#fde047;">x${cnt}</span>`;
-        btn.onclick = () => { selectedSeed = p.id; renderSeedBar(); };
+        btn.innerHTML = `${p.icon}<span class="seed-label"> ${p.name.split(' ')[0]}</span> <span style="color:#fde047;">${cnt}</span>`;
+        btn.onclick = () => { selectedSeed = p.id; setWalkMode(false); renderSeedBar(); };
         bar.appendChild(btn);
       }
       const shopBtn = document.createElement('button');
       shopBtn.className = 'seed-btn';
       shopBtn.style.borderColor = '#a855f7';
-      shopBtn.innerHTML = '🛒 Boutique';
+      shopBtn.innerHTML = '🛒<span class="seed-label"> Boutique</span>';
       shopBtn.onclick = () => openShop('buy');
       bar.appendChild(shopBtn);
     }
@@ -3282,7 +3358,7 @@
       showToast(`🪓 ${info.icon} ${info.name} défriché (-🪙 ${info.cost}) !`);
     };
     document.getElementById('btn-inv-pill').onclick = openStorage;
-    document.getElementById('btn-upgrades').onclick = openUpgrades;
+    document.getElementById('btn-upgrades').onclick = () => { closeHudMenus(); openUpgrades(); };
     document.getElementById('btn-storage-go-sell').onclick = () => openShop('sell');
     document.getElementById('btn-storage-go-upg').onclick = openUpgrades;
     renderSeedBar();
@@ -3347,8 +3423,9 @@
       pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
 
-      // Right-Click on ground / bridge -> Walk Miramagia Mage to clicked spot!
-      if (e.button === 2 && playerObj && walkableSurfaces.length > 0) {
+      // Right-Click OR Mobile Tap-to-Walk Mode (🚶) -> Walk Miramagia Mage to clicked/tapped spot!
+      const isWalkClick = (e.button === 2) || (e.button === 0 && tapToWalkMode);
+      if (isWalkClick && playerObj && walkableSurfaces.length > 0) {
         const wHits = raycaster.intersectObjects(walkableSurfaces, false);
         if (wHits.length > 0) {
           const pt = wHits[0].point;
@@ -3467,22 +3544,67 @@
       }
     }
 
-    document.getElementById('btn-iso').onclick     = () => { playerFollowMode = false; setActiveNav('btn-iso'); focusMyGarden(); };
+    // Compact Dropdown Menu Controls, Hide/Show HUD Toggle & Mobile Tap-to-Walk Toggle!
+    let tapToWalkMode = false;
+    function closeHudMenus() {
+      document.getElementById('menu-views').classList.add('hidden');
+      document.getElementById('menu-farm').classList.add('hidden');
+    }
+    function setWalkMode(on) {
+      tapToWalkMode = on;
+      const b = document.getElementById('btn-walk-mode');
+      if (b) b.classList.toggle('walk-on', on);
+    }
+    document.getElementById('dd-views-btn').onclick = (e) => {
+      e.stopPropagation();
+      const m = document.getElementById('menu-views');
+      const wasHidden = m.classList.contains('hidden');
+      closeHudMenus();
+      if (wasHidden) m.classList.remove('hidden');
+    };
+    document.getElementById('dd-farm-btn').onclick = (e) => {
+      e.stopPropagation();
+      const m = document.getElementById('menu-farm');
+      const wasHidden = m.classList.contains('hidden');
+      closeHudMenus();
+      if (wasHidden) m.classList.remove('hidden');
+    };
+    document.getElementById('btn-walk-mode').onclick = (e) => {
+      e.stopPropagation();
+      closeHudMenus();
+      setWalkMode(!tapToWalkMode);
+      showToast(tapToWalkMode ? '🚶 Mode Balade activé : touche le sol pour déplacer ton mage !' : '🌱 Mode Jardin activé : touche le jardin ou les boutiques.');
+    };
+    document.getElementById('btn-toggle-hud').onclick = () => {
+      closeHudMenus();
+      const hidden = document.body.classList.toggle('hud-hidden');
+      document.getElementById('btn-toggle-hud').textContent = hidden ? '☰' : '👁️';
+      document.getElementById('btn-toggle-hud').title = hidden ? 'Afficher le HUD' : 'Cacher le HUD';
+    };
+    document.getElementById('interact-prompt').onclick = () => {
+      if (nearestInteractable) nearestInteractable.onClick();
+    };
+    window.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('.hud-dd')) closeHudMenus();
+    });
+
+    document.getElementById('btn-iso').onclick     = () => { closeHudMenus(); playerFollowMode = false; setActiveNav('btn-iso'); focusMyGarden(); };
     document.getElementById('btn-follow').onclick  = () => {
+      closeHudMenus();
       if (!playerObj) return;
       setFollowMode(true);
       setCam(playerPos.x, playerPos.y + 10.5, playerPos.z + 13.5, playerPos.x, playerPos.y + 1.2, playerPos.z);
-      showToast('🧙‍♂️ Caméra attachée à ton mage ! Utilise ZQSD / Flèches pour te balader.');
+      showToast('🧙‍♂️ Caméra attachée à ton mage ! Utilise ZQSD / Flèches ou 🚶.');
     };
-    document.getElementById('btn-valley').onclick  = () => { playerFollowMode = false; setActiveNav('btn-valley'); focusValley(); };
-    document.getElementById('btn-village').onclick = () => { playerFollowMode = false; setActiveNav('btn-village'); focusVillage(); };
-    document.getElementById('btn-fair').onclick    = () => { playerFollowMode = false; setActiveNav('btn-fair'); focusCarnival(); };
-    document.getElementById('btn-city').onclick    = () => { playerFollowMode = false; setActiveNav('btn-city'); focusCity(); };
-    document.getElementById('btn-shop-cam').onclick = () => { playerFollowMode = false; setActiveNav('btn-city'); focusCity(); openShop('buy'); };
-    document.getElementById('btn-store').onclick    = () => { playerFollowMode = false; setCam(...getBuildingCam('store')); openStorage(); };
-    document.getElementById('btn-druid').onclick    = () => { playerFollowMode = false; setCam(...getBuildingCam('druid')); };
-    document.getElementById('btn-dragon').onclick   = () => { playerFollowMode = false; setCam(...getBuildingCam('dragon')); };
-    document.getElementById('btn-mana').onclick     = () => { playerFollowMode = false; setCam(...getBuildingCam('mana')); };
+    document.getElementById('btn-valley').onclick  = () => { closeHudMenus(); playerFollowMode = false; setActiveNav('btn-valley'); focusValley(); };
+    document.getElementById('btn-village').onclick = () => { closeHudMenus(); playerFollowMode = false; setActiveNav('btn-village'); focusVillage(); };
+    document.getElementById('btn-fair').onclick    = () => { closeHudMenus(); playerFollowMode = false; setActiveNav('btn-fair'); focusCarnival(); };
+    document.getElementById('btn-city').onclick    = () => { closeHudMenus(); playerFollowMode = false; setActiveNav('btn-city'); focusCity(); };
+    document.getElementById('btn-shop-cam').onclick = () => { closeHudMenus(); playerFollowMode = false; setActiveNav('btn-city'); focusCity(); openShop('buy'); };
+    document.getElementById('btn-store').onclick    = () => { closeHudMenus(); playerFollowMode = false; setCam(...getBuildingCam('store')); openStorage(); };
+    document.getElementById('btn-druid').onclick    = () => { closeHudMenus(); playerFollowMode = false; setCam(...getBuildingCam('druid')); };
+    document.getElementById('btn-dragon').onclick   = () => { closeHudMenus(); playerFollowMode = false; setCam(...getBuildingCam('dragon')); };
+    document.getElementById('btn-mana').onclick     = () => { closeHudMenus(); playerFollowMode = false; setCam(...getBuildingCam('mana')); };
 
     // Keyboard RPG movement (ZQSD / WASD / Arrows + Shift Sprint + E Interact + F Follow Toggle)
     window.addEventListener('keydown', (e) => {
@@ -3513,6 +3635,7 @@
 
     let dusk = false;
     document.getElementById('btn-sun').onclick = () => {
+      closeHudMenus();
       dusk = !dusk;
       if (dusk) {
         scene.background.set('#37304d'); scene.fog.color.set('#4c3d68');
