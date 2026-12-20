@@ -1030,7 +1030,7 @@
     // HERO BUILDING 3: DRAGON LAIR (4 LEVELS: Lair 1 / 3 / 5 / 9 Adult Dragon!)
     // =========================================================================
     let babyDragon = null;
-    function buildDragonLair(level = 1) {
+    function buildDragonLair(level = 1, isPlayer = true) {
       const g = new THREE.Group();
       // Hand-painted mottled leather hide texture (dark for Lvl 1, pale spotted for Lvl 2-3)
       function makeHideMat(pale) {
@@ -1467,7 +1467,11 @@
 
       const dr = buildMiramagiaDragon(level);
       dr.position.set(-0.04, 0.06, 0.18);
-      babyDragon = dr;
+      if (isPlayer) {
+        babyDragon = dr;
+      } else {
+        neighborDragons.push({ dr, phase: neighborDragons.length * 1.7 + 0.8 });
+      }
       g.add(dr);
       return shadows(g);
     }
@@ -1477,6 +1481,9 @@
     // =========================================================================
     let manaRingMesh = null;
     let manaBeamMesh = null;
+    const neighborDragons = [];
+    const neighborManaRings = [];
+    const neighborManaBeams = [];
 
     function makeRuneMenhirMat() {
       const s = 256;
@@ -1501,10 +1508,10 @@
     }
     const matRuneMenhir = makeRuneMenhirMat();
 
-    function buildMagicCircle(level = 1) {
+    function buildMagicCircle(level = 1, isPlayer = true) {
       const g = new THREE.Group();
       const matAltar = makeStoneMat('#9aa3ad', '#78818c', '#4a525c', 401);
-      manaBeamMesh = null;
+      if (isPlayer) manaBeamMesh = null;
 
       // Inscribed circular groove on the sandy clearing
       const ring = new THREE.Mesh(
@@ -1519,7 +1526,8 @@
         new THREE.MeshBasicMaterial({ color: '#38bdf8', side: THREE.DoubleSide, transparent: true, opacity: 0.48 })
       );
       glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
-      manaRingMesh = glow;
+      if (isPlayer) manaRingMesh = glow;
+      else neighborManaRings.push({ mesh: glow, phase: neighborManaRings.length * 1.3 + 0.5 });
 
       // Central carved stone altar
       const altar = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.68, 0.46, 20), level >= 3 ? matRuneMenhir : matAltar);
@@ -1570,9 +1578,13 @@
             new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
           );
           beam.position.y = 1.65; g.add(beam);
-          manaBeamMesh = beam;
-          const manaLight = new THREE.PointLight('#38bdf8', 12, 9);
-          manaLight.position.y = 1.25; g.add(manaLight);
+          if (isPlayer) {
+            manaBeamMesh = beam;
+            const manaLight = new THREE.PointLight('#38bdf8', 12, 9);
+            manaLight.position.y = 1.25; g.add(manaLight);
+          } else {
+            neighborManaBeams.push({ mesh: beam, phase: neighborManaBeams.length * 1.4 });
+          }
         }
       }
       return shadows(g);
@@ -2728,16 +2740,80 @@
       });
     }
 
-    // Populate the 5 Neighbor Farms on the Valley GLB with real growing 3D Miramagia crops + nameplates!
+    // Populate the 5 Neighbor Farms on the Valley GLB with real Hero Miramagia Buildings (Store House,
+    // Dragon Lair + animated Dragon, Magic Circle) + growing 3D crops + nameplates!
     function populateNeighborFarms() {
       const NEIGHBORS = [
-        { key: 'Farm_1_WestTop', name: "Ferme d'Elara",     crops: ['karotte', 'rose'] },
-        { key: 'Farm_2_WestMid', name: "Ferme de Lyra",     crops: ['kristall', 'traube'] },
-        { key: 'Farm_3_WestBot', name: "Ferme de Balthazar",crops: ['kuerbis', 'karotte'] },
-        { key: 'Farm_5_EastMid', name: "Ferme de Merlin",   crops: ['shroom', 'kuerbis'] },
-        { key: 'Farm_6_EastBot', name: "Ferme d'Orion",     crops: ['rose', 'kristall'] },
+        { key: 'Farm_1_WestTop', name: "Ferme d'Elara",      owner: "d'Elara",     crops: ['karotte', 'rose'],     lvls: { store: 2, dragon: 2, mana: 2 } },
+        { key: 'Farm_2_WestMid', name: "Ferme de Lyra",      owner: "de Lyra",     crops: ['kristall', 'traube'],  lvls: { store: 3, dragon: 3, mana: 3 } },
+        { key: 'Farm_3_WestBot', name: "Ferme de Balthazar", owner: "de Balthazar",crops: ['kuerbis', 'karotte'],  lvls: { store: 1, dragon: 1, mana: 2 } },
+        { key: 'Farm_5_EastMid', name: "Ferme de Merlin",    owner: "de Merlin",   crops: ['shroom', 'kuerbis'],   lvls: { store: 3, dragon: 2, mana: 3 } },
+        { key: 'Farm_6_EastBot', name: "Ferme d'Orion",      owner: "d'Orion",     crops: ['rose', 'kristall'],    lvls: { store: 2, dragon: 3, mana: 4 } },
       ];
       for (const cfg of NEIGHBORS) {
+        // 1. Replace the 3 Blender placeholder meshes with our authentic Miramagia Hero Buildings!
+        const neighborSpecs = [
+          {
+            kind: 'store',
+            hideGlb: `${cfg.key}_StoreHouse`,
+            socket:  `Socket_${cfg.key}_Store`,
+            scale:   0.86,
+            yawOff:  0.0,
+            lvl:     cfg.lvls.store,
+            build:   (l) => buildHeroStoreHouse(l),
+            label:   `🏡 Entrepôt ${cfg.owner} (Niv. ${cfg.lvls.store})`,
+            toast:   `🏡 Entrepôt ${cfg.owner} (Niveau ${cfg.lvls.store}) : bien garni de récoltes !`,
+          },
+          {
+            kind: 'dragon',
+            hideGlb: `${cfg.key}_DragonLair`,
+            socket:  `Socket_${cfg.key}_Dragon`,
+            scale:   0.90,
+            yawOff:  0.25,
+            lvl:     cfg.lvls.dragon,
+            build:   (l) => buildDragonLair(l, false),
+            label:   `🐉 Antre du Dragon ${cfg.owner} (Niv. ${cfg.lvls.dragon})`,
+            toast:   `🐉 Le dragon ${cfg.owner} (Niveau ${cfg.lvls.dragon}) te fait un petit signe de l'aile !`,
+          },
+          {
+            kind: 'mana',
+            hideGlb: `${cfg.key}_ManaCircle`,
+            socket:  `Socket_${cfg.key}_Mana`,
+            scale:   0.86,
+            yawOff:  0.0,
+            lvl:     cfg.lvls.mana,
+            build:   (l) => buildMagicCircle(l, false),
+            label:   `🔮 Cercle de Mana ${cfg.owner} (Niv. ${cfg.lvls.mana})`,
+            toast:   `🔮 Les runes du Cercle de Mana ${cfg.owner} (Niveau ${cfg.lvls.mana}) scintillent doucement !`,
+          },
+        ];
+
+        for (const sp of neighborSpecs) {
+          const ph = valleyRoot.getObjectByName(sp.hideGlb);
+          if (ph) ph.visible = false;
+          const pose = getSocketPose(sp.socket);
+          const mesh = sp.build(sp.lvl);
+          mesh.position.copy(pose.pos);
+          mesh.rotation.y = pose.yaw + sp.yawOff;
+          mesh.scale.setScalar(sp.scale);
+          scene.add(mesh);
+
+          // Solid collision matching player Hero Buildings 1:1
+          if (sp.kind === 'dragon') {
+            circleColliders.push({ x: pose.pos.x, z: pose.pos.z, r: 1.72 });
+          } else if (sp.kind === 'mana') {
+            circleColliders.push({ x: pose.pos.x, z: pose.pos.z, r: 1.48 });
+          } else {
+            addOBBFromObject(mesh, 0.22);
+          }
+
+          registerInteractive(mesh, sp.label, () => {
+            chime(600, 0.22);
+            showToast(sp.toast);
+          });
+        }
+
+        // 2. Populate neighbor's 9x9 field with 3D Miramagia crops + wooden nameplate!
         const { pos, yaw } = getSocketPose(`Socket_${cfg.key}_Field9x9`);
         const g = new THREE.Group();
         g.position.set(pos.x, pos.y + 0.34, pos.z);
@@ -3800,25 +3876,36 @@
         if (pa.t >= 1) { pa.mesh.scale.setScalar(pa.targetScale); popAnims.splice(i, 1); }
       }
 
-      // Dragon gentle breathing bob, wing flutter & curious head tilt!
-      if (babyDragon) {
-        const baseS = babyDragon.userData.baseScale || 1.0;
-        babyDragon.scale.y = baseS * (1 + Math.sin(t * 2.6) * 0.032);
-        if (babyDragon.userData.wingPivots) {
-          for (const w of babyDragon.userData.wingPivots) {
-            w.pivot.rotation.y = w.baseY + w.sx * Math.sin(t * 3.4) * 0.14;
+      // Dragon gentle breathing bob, wing flutter & curious head tilt (Player + all 5 Neighbors)!
+      function animateDragon(dr, phase) {
+        if (!dr) return;
+        const baseS = dr.userData.baseScale || 1.0;
+        dr.scale.y = baseS * (1 + Math.sin(t * 2.6 + phase) * 0.032);
+        if (dr.userData.wingPivots) {
+          for (const w of dr.userData.wingPivots) {
+            w.pivot.rotation.y = w.baseY + w.sx * Math.sin(t * 3.4 + phase) * 0.14;
           }
         }
-        if (babyDragon.userData.headGrp) {
-          babyDragon.userData.headGrp.rotation.z = Math.sin(t * 1.4) * 0.07;
+        if (dr.userData.headGrp) {
+          dr.userData.headGrp.rotation.z = Math.sin(t * 1.4 + phase) * 0.07;
         }
       }
+      animateDragon(babyDragon, 0);
+      for (const nd of neighborDragons) animateDragon(nd.dr, nd.phase);
+
       if (manaRingMesh) {
         manaRingMesh.material.opacity = 0.28 + Math.sin(t * 2.2) * 0.16;
+      }
+      for (const nr of neighborManaRings) {
+        nr.mesh.material.opacity = 0.28 + Math.sin(t * 2.2 + nr.phase) * 0.16;
       }
       if (manaBeamMesh) {
         manaBeamMesh.material.opacity = 0.24 + Math.sin(t * 3.2) * 0.14;
         manaBeamMesh.rotation.y = t * 0.6;
+      }
+      for (const nb of neighborManaBeams) {
+        nb.mesh.material.opacity = 0.24 + Math.sin(t * 3.2 + nb.phase) * 0.14;
+        nb.mesh.rotation.y = t * 0.6 + nb.phase;
       }
       if (wheelRotor) {
         wheelRotor.rotation.y += (0.28 + wheelSpinVel) * dt;
