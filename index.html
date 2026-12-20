@@ -2527,9 +2527,26 @@
     let villageTreeObj = null;
     let wheelRotor = null;
     let wheelSpinVel = 0;
+    let carnivalCrystalOrb = null;
+    let maypoleFlag = null;
+    let maypoleShieldMats = [];
+    let carnivalCenterPos = new THREE.Vector3(20.0, 4.2, -3.5);
     let bellObj = null;
     let bellSwing = 0;
     let playerFieldGroup = null;
+
+    // Official Miramagia Carnival & Village Achievement Tracking!
+    const carnivalStats = {
+      freeWheelUsed: false,
+      freeFortuneUsed: false,
+      wheelSpins: 0,
+      tombolaTickets: 0,
+      fortuneConsults: 0,
+      spyMissions: 0,
+      harvestCount: 0,
+      neighborsHelped: 0,
+      claimedAwards: {},
+    };
 
     // Smooth Camera Glide State
     let camLerp = null;
@@ -2844,6 +2861,7 @@
             return;
           }
           nfObj.lastHelped = now;
+          carnivalStats.neighborsHelped++;
           gold += 10; mana += 3;
           chime(720, 0.25);
           renderSeedBar();
@@ -2854,19 +2872,471 @@
       }
     }
 
+    // =========================================================================
+    // 5D. AUTHENTIC MIRAMAGIA CARNIVAL AREA (ZONE DES FORAINS!)
+    //     Rebuilt 1:1 from official Miramagia Carnival_Area reference:
+    //     1. Fortune Teller Starry Tent + NPC + Glowing Crystal Ball + 2 Benches
+    //     2. Upright Vertical Wheel of Fortune (8 colorful wedges + brass studs)
+    //     3. Tombola / Raffle Booth (3 ticket jars, scattered tickets, oval sign)
+    //     4. Awards Maypole (Blue/Gold spiral mast, 6 heraldic shields, pennant)
+    //     5. The Spy behind a cutout wooden tree + Village Herald + Bauble Posts!
+    // =========================================================================
+    function buildCarnivalHeroArea() {
+      // Hide all old crude Blender Carnival placeholders so our Hero Carnival shines!
+      valleyRoot.traverse((n) => {
+        if (n.name && n.name.startsWith('Carnival_')) n.visible = false;
+      });
+
+      function groundAtUV(u, v) {
+        const [x, z] = uvToXZ(u, v);
+        const h = sampleWalkableHeight(x, z);
+        return new THREE.Vector3(x, h ? h.y : 4.2, z);
+      }
+
+      carnivalCenterPos.copy(groundAtUV(0.665, 0.462));
+
+      // --- 1. FORTUNE TELLER TENT (Tente de la Voyante) ---
+      function buildFortuneTellerTent() {
+        const g = new THREE.Group();
+        // Hand-painted starry purple canvas texture with crisp tiny golden stars & royal-blue scalloped hem!
+        const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d'), rand = seededRand(881);
+        const gr = ctx.createLinearGradient(0, 0, 0, 512);
+        gr.addColorStop(0, '#4c1d95'); gr.addColorStop(0.55, '#6b21a8'); gr.addColorStop(1, '#3b0764');
+        ctx.fillStyle = gr; ctx.fillRect(0, 0, 512, 512);
+        // Subtle vertical drape folds
+        for (let i = 0; i < 24; i++) {
+          ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.14)';
+          ctx.fillRect(i * (512 / 24), 0, 10, 512);
+        }
+        // Crisp 4-point sparkles & tiny golden stars (compensated horizontally for cone apex)
+        for (let i = 0; i < 110; i++) {
+          const sx = rand() * 512, sy = 36 + rand() * 410;
+          const sr = (1.6 + rand() * 2.4) * (0.55 + (sy / 512) * 0.7);
+          ctx.fillStyle = i % 3 === 0 ? '#fef08a' : '#f59e0b';
+          ctx.beginPath(); ctx.ellipse(sx, sy, sr * 0.65, sr * 1.15, 0, 0, Math.PI * 2); ctx.fill();
+        }
+        // Royal-blue scalloped bottom trim
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(0, 464, 512, 48);
+        ctx.fillStyle = '#93c5fd';
+        for (let x = 0; x < 512; x += 32) {
+          ctx.beginPath(); ctx.arc(x + 16, 466, 10, 0, Math.PI); ctx.fill();
+        }
+        const texStar = new THREE.CanvasTexture(c); texStar.colorSpace = THREE.SRGBColorSpace;
+        const matStar = new THREE.MeshStandardMaterial({ map: texStar, roughness: 0.78, side: THREE.DoubleSide });
+
+        // Cream stitched cloth side wall with pink sewn patch (matching screenshot!)
+        const cp = document.createElement('canvas'); cp.width = 128; cp.height = 128;
+        const pctx = cp.getContext('2d');
+        pctx.fillStyle = '#f1eadc'; pctx.fillRect(0, 0, 128, 128);
+        pctx.fillStyle = '#db2777'; pctx.fillRect(36, 44, 48, 42);
+        pctx.strokeStyle = '#1f2937'; pctx.lineWidth = 3; pctx.setLineDash([6, 4]);
+        pctx.strokeRect(36, 44, 48, 42);
+        const texPatch = new THREE.CanvasTexture(cp); texPatch.colorSpace = THREE.SRGBColorSpace;
+        const matPatch = new THREE.MeshStandardMaterial({ map: texPatch, roughness: 0.85 });
+
+        const matBlueTrim = new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.65 });
+        const matDarkIn = new THREE.MeshStandardMaterial({ color: '#140826', roughness: 0.95 });
+        const matPinkCloth = new THREE.MeshStandardMaterial({ color: '#f9a8d4', roughness: 0.75 });
+        const matRobe = new THREE.MeshStandardMaterial({ color: '#a21caf', roughness: 0.6 });
+        const matSkin = new THREE.MeshStandardMaterial({ color: '#f8cba6', roughness: 0.65 });
+
+        // Tent dark cozy interior + cream patched left/back walls + parted purple starry front drapes!
+        const innerBox = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.55, 1.9), matDarkIn);
+        innerBox.position.set(0, 0.78, -0.05); g.add(innerBox);
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.48, 2.0), matPatch);
+        leftWall.position.set(-1.12, 0.75, 0); g.add(leftWall);
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.48, 2.0), matStar);
+        rightWall.position.set(1.12, 0.75, 0); g.add(rightWall);
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(2.28, 1.48, 0.14), matStar);
+        backWall.position.set(0, 0.75, -1.02); g.add(backWall);
+
+        // Parted starry curtains framing the open doorway
+        for (const sx of [-1, 1]) {
+          const curt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 1.58, 10), matStar);
+          curt.position.set(sx * 0.92, 0.79, 0.95); g.add(curt);
+        }
+
+        // Draped pyramidal starry canopy roof + wavy royal-blue cornice trim + golden crescent moon finial!
+        const canopy = new THREE.Mesh(new THREE.ConeGeometry(1.98, 1.45, 4), matStar);
+        canopy.rotation.y = Math.PI / 4; canopy.position.set(0, 2.24, 0); g.add(canopy);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.22, 2.65), matBlueTrim);
+        trim.position.set(0, 1.52, 0); g.add(trim);
+        const finStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.35, 8), matGold);
+        finStem.position.set(0, 3.05, 0); g.add(finStem);
+        const moon = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.065, 8, 16, Math.PI * 1.45), matGold);
+        moon.position.set(0, 3.36, 0); moon.rotation.z = 0.7; g.add(moon);
+
+        // Fortune Teller NPC leaning cheerfully right behind her crystal ball in the doorway!
+        const npc = new THREE.Group(); npc.position.set(0.06, 0.04, 0.86);
+        const gown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.86, 10), matRobe);
+        gown.position.y = 0.45; npc.add(gown);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), matSkin);
+        head.position.y = 1.05; npc.add(head);
+        const turban = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), matGold);
+        turban.scale.set(1.06, 0.78, 1.06); turban.position.set(0, 1.20, -0.02); npc.add(turban);
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), new THREE.MeshBasicMaterial({ color: '#ec4899' }));
+        gem.position.set(0, 1.24, 0.22); npc.add(gem);
+        g.add(npc);
+
+        // Wooden reading table draped with pink cloth + GLOWING CRYSTAL BALL right at entrance!
+        const tbl = new THREE.Mesh(roundedBox(0.84, 0.62, 0.72, 0.04), matCrateA);
+        tbl.position.set(0.08, 0.31, 1.28); g.add(tbl);
+        const cloth = new THREE.Mesh(roundedBox(0.92, 0.38, 0.80, 0.05), matPinkCloth);
+        cloth.position.set(0.08, 0.48, 1.28); g.add(cloth);
+        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.19, 0.12, 10), matGold);
+        stand.position.set(0.08, 0.70, 1.28); g.add(stand);
+        const orbMat = new THREE.MeshStandardMaterial({
+          color: '#f5d0fe', emissive: '#d946ef', emissiveIntensity: 0.85, roughness: 0.12, metalness: 0.1
+        });
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), orbMat);
+        orb.position.set(0.08, 0.94, 1.28); g.add(orb);
+        carnivalCrystalOrb = orb;
+
+        // 2 Rustic Wooden Benches beside the left entrance (just like screenshot!)
+        for (const bz of [0.35, 1.18]) {
+          const bench = new THREE.Group();
+          const seat = new THREE.Mesh(roundedBox(0.95, 0.12, 0.38, 0.03), matCrateA);
+          seat.position.y = 0.36; bench.add(seat);
+          for (const lx of [-0.34, 0.34]) {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.36, 0.32), matTimber);
+            leg.position.set(lx, 0.18, 0); bench.add(leg);
+          }
+          bench.position.set(-1.75, 0, bz); bench.rotation.y = 0.45;
+          g.add(bench);
+        }
+        return shadows(g);
+      }
+
+      // --- 2. UPRIGHT VERTICAL WHEEL OF FORTUNE (Roue de la Fortune) ---
+      function buildWheelOfFortune() {
+        const g = new THREE.Group();
+        // Hand-painted 8-wedge rainbow Miramagia Wheel texture!
+        const s = 256, c = document.createElement('canvas'); c.width = c.height = s;
+        const ctx = c.getContext('2d');
+        const cx = s / 2, cy = s / 2, r = s * 0.48;
+        const wedgeCols = ['#facc15', '#ec4899', '#22c55e', '#a855f7', '#38bdf8', '#f97316', '#84cc16', '#ef4444'];
+        for (let i = 0; i < 8; i++) {
+          const a0 = (i / 8) * Math.PI * 2, a1 = ((i + 1) / 8) * Math.PI * 2;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, a0, a1); ctx.closePath();
+          ctx.fillStyle = wedgeCols[i]; ctx.fill();
+          ctx.strokeStyle = '#451a03'; ctx.lineWidth = 5; ctx.stroke();
+          // Decorative golden emblem dot inside each slice
+          const am = (a0 + a1) * 0.5;
+          ctx.fillStyle = '#fef9c3';
+          ctx.beginPath(); ctx.arc(cx + Math.cos(am) * r * 0.64, cy + Math.sin(am) * r * 0.64, 11, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.strokeStyle = '#78350f'; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.arc(cx, cy, r - 4, 0, Math.PI * 2); ctx.stroke();
+        const texWheel = new THREE.CanvasTexture(c); texWheel.colorSpace = THREE.SRGBColorSpace;
+        const matWheelFace = new THREE.MeshStandardMaterial({ map: texWheel, roughness: 0.45 });
+
+        // Sturdy timber pedestal base + vertical stand supports
+        const base = new THREE.Mesh(roundedBox(1.95, 0.34, 0.72, 0.04), matTimber);
+        base.position.set(0, 0.17, 0); g.add(base);
+        for (const sx of [-0.52, 0.52]) {
+          const post = new THREE.Mesh(roundedBox(0.18, 2.05, 0.18, 0.03), matTimber);
+          post.position.set(sx, 1.12, -0.22); post.rotation.z = sx * 0.22; g.add(post);
+        }
+        const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.58, 12), matGold);
+        axle.rotation.x = Math.PI / 2; axle.position.set(0, 1.88, 0.0); g.add(axle);
+
+        // Spinning Vertical Wheel Rotor (rotates around Z!)
+        const rotor = new THREE.Group();
+        rotor.position.set(0, 1.88, 0.14);
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.38, 0.18, 28), [matTimber, matWheelFace, matWheelFace]);
+        disc.rotation.x = Math.PI / 2; rotor.add(disc);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(1.38, 0.10, 8, 28), matTimber);
+        rotor.add(rim);
+        // 16 Brass Perimeter Pegs & Golden Center Hub
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
+          const peg = new THREE.Mesh(new THREE.SphereGeometry(0.065, 7, 6), matGold);
+          peg.position.set(Math.cos(a) * 1.36, Math.sin(a) * 1.36, 0.11); rotor.add(peg);
+        }
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.24, 14), matGold);
+        hub.rotation.x = Math.PI / 2; rotor.add(hub);
+        g.add(rotor);
+        wheelRotor = rotor;
+
+        // Top crimson & gold pointer arrow!
+        const ptr = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.44, 4), new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 }));
+        ptr.rotation.z = Math.PI; ptr.position.set(0, 3.36, 0.26); g.add(ptr);
+        const ptrCap = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), matGold);
+        ptrCap.position.set(0, 3.55, 0.26); g.add(ptrCap);
+
+        return shadows(g);
+      }
+
+      // --- 3. TOMBOLA / RAFFLE BOOTH (Stand de Tombola / Loterie) ---
+      function buildTombolaBooth() {
+        const g = new THREE.Group();
+        const matRoofMag = new THREE.MeshStandardMaterial({ color: '#a21caf', roughness: 0.62 });
+        const matCyanTrim = new THREE.MeshStandardMaterial({ color: '#06b6d4', roughness: 0.5 });
+        const matSignGrn = new THREE.MeshStandardMaterial({ color: '#15803d', roughness: 0.55 });
+        const matTicket = new THREE.MeshStandardMaterial({ color: '#f472b6', roughness: 0.55 });
+        const matTicket2 = new THREE.MeshStandardMaterial({ color: '#c084fc', roughness: 0.55 });
+        const matGlass = new THREE.MeshStandardMaterial({ color: '#e0f2fe', transparent: true, opacity: 0.48, roughness: 0.12, metalness: 0.15 });
+
+        // Dark-wood paneled counter body + shelf + 4 corner posts
+        const body = new THREE.Mesh(roundedBox(2.45, 1.15, 1.48, 0.05), matTimber);
+        body.position.set(0, 0.58, 0); g.add(body);
+        const shelf = new THREE.Mesh(roundedBox(2.65, 0.14, 1.66, 0.03), matCrateA);
+        shelf.position.set(0, 1.18, 0.04); g.add(shelf);
+        for (const sx of [-1.14, 1.14]) for (const sz of [-0.66, 0.66]) {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 2.25, 8), matTimber);
+          p.position.set(sx, 1.12, sz); g.add(p);
+        }
+        // Back wall board
+        const back = new THREE.Mesh(roundedBox(2.35, 1.12, 0.12, 0.03), matTimber);
+        back.position.set(0, 1.72, -0.66); g.add(back);
+
+        // 3 Glass Ticket Jars sitting on the counter stuffed with colorful rolled raffle tickets!
+        [-0.74, 0.0, 0.74].forEach((jx, idx) => {
+          const jar = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.54, 12), matGlass);
+          jar.position.set(jx, 1.52, 0.25); g.add(jar);
+          const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.07, 12), matGold);
+          lid.position.set(jx, 1.80, 0.25); g.add(lid);
+          for (let k = 0; k < 5; k++) {
+            const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.22, 6), k % 2 ? matTicket : matTicket2);
+            roll.position.set(jx + (k - 2) * 0.06, 1.38 + (k % 2) * 0.09, 0.25 + ((k % 3) - 1) * 0.05);
+            roll.rotation.set(0.5, k, 0.4); g.add(roll);
+          }
+        });
+
+        // Scattered pink rolled raffle tickets on the sand right in front of the booth (matching screenshot!)
+        for (const [tx, tz, tr] of [[-0.85, 1.15, 0.4], [-0.45, 1.32, 1.1], [0.18, 1.24, -0.5], [0.68, 1.12, 0.9], [-0.12, 1.48, 0.2]]) {
+          const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.24, 6), matTicket);
+          tk.rotation.set(Math.PI / 2, 0, tr); tk.position.set(tx, 0.06, tz); g.add(tk);
+        }
+
+        // Draped Magenta Roof with Cyan Trim & 4 Golden Corner Tassels!
+        const roof = new THREE.Mesh(roundedBox(2.85, 0.24, 1.98, 0.08), matRoofMag);
+        roof.position.set(0, 2.38, 0.04); roof.rotation.x = 0.14; g.add(roof);
+        const cyanTrim = new THREE.Mesh(roundedBox(2.94, 0.10, 2.04, 0.03), matCyanTrim);
+        cyanTrim.position.set(0, 2.24, 0.06); cyanTrim.rotation.x = 0.14; g.add(cyanTrim);
+        for (const sx of [-1.36, 1.36]) for (const sz of [-0.88, 0.94]) {
+          const tas = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), matGold);
+          tas.position.set(sx, 2.22, sz); g.add(tas);
+        }
+
+        // Iconic Tilted Green Oval Plaque + Golden Rim + 2 Golden Stars + 2 Crossed Oversized Raffle Tickets!
+        const plaqueGrp = new THREE.Group();
+        plaqueGrp.position.set(0, 2.76, 0.15); plaqueGrp.rotation.x = 0.24;
+        const oval = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.12, 20), matSignGrn);
+        oval.scale.set(1.38, 1, 0.82); oval.rotation.x = Math.PI / 2; plaqueGrp.add(oval);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.06, 8, 24), matGold);
+        rim.scale.set(1.38, 0.82, 1); plaqueGrp.add(rim);
+        for (const sx of [-0.62, 0.62]) {
+          const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.15, 0), matGold);
+          star.position.set(sx, -0.04, 0.09); plaqueGrp.add(star);
+        }
+        // Two crossed giant pink/purple raffle scrolls rising from the oval plaque!
+        for (const [sx, rz, m] of [[-0.14, 0.32, matTicket], [0.14, -0.32, matTicket2]]) {
+          const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.88, 10), m);
+          sc.position.set(sx, 0.22, 0.12); sc.rotation.z = rz; plaqueGrp.add(sc);
+        }
+        g.add(plaqueGrp);
+
+        return shadows(g);
+      }
+
+      // --- 4. AWARDS MAYPOLE (Mât des Trophées / Mât de Mai) ---
+      function buildAwardsMaypole() {
+        const g = new THREE.Group();
+        // Diagonal blue-and-gold spiral ribbon CanvasTexture!
+        const c = document.createElement('canvas'); c.width = 128; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#d4b88c'; ctx.fillRect(0, 0, 128, 256);
+        for (let y = -128; y < 384; y += 32) {
+          ctx.fillStyle = '#1d4ed8';
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(128, y + 64); ctx.lineTo(128, y + 76); ctx.lineTo(0, y + 12); ctx.fill();
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.moveTo(0, y + 12); ctx.lineTo(128, y + 76); ctx.lineTo(128, y + 86); ctx.lineTo(0, y + 22); ctx.fill();
+        }
+        const texPole = new THREE.CanvasTexture(c); texPole.colorSpace = THREE.SRGBColorSpace;
+        texPole.wrapS = texPole.wrapT = THREE.RepeatWrapping; texPole.repeat.set(1, 2);
+        const matPole = new THREE.MeshStandardMaterial({ map: texPole, roughness: 0.65 });
+
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 0.28, 10), matLimestone);
+        base.position.y = 0.14; g.add(base);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.18, 5.4, 12), matPole);
+        mast.position.y = 2.82; g.add(mast);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), matGold);
+        cap.position.y = 5.58; g.add(cap);
+
+        // 3 Wooden Crossbars + 6 Hanging Heraldic Achievement Shields!
+        maypoleShieldMats = [];
+        const barYs = [4.65, 3.65, 2.65];
+        for (let b = 0; b < 3; b++) {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.1, 8), matTimber);
+          bar.rotation.z = Math.PI / 2; bar.position.y = barYs[b]; g.add(bar);
+          for (const sx of [-0.72, 0.72]) {
+            const sMat = new THREE.MeshStandardMaterial({
+              color: (b === 0 && sx < 0) ? '#facc15' : '#e2e8f0',
+              metalness: 0.35, roughness: 0.38
+            });
+            maypoleShieldMats.push(sMat);
+            const shield = new THREE.Mesh(roundedBox(0.42, 0.56, 0.08, 0.03), sMat);
+            shield.position.set(sx, barYs[b] - 0.34, 0.04); g.add(shield);
+            const trim = new THREE.Mesh(roundedBox(0.46, 0.60, 0.05, 0.03), matTimber);
+            trim.position.set(sx, barYs[b] - 0.34, 0.0); g.add(trim);
+          }
+        }
+
+        // Long Waving Blue & Gold Top Pennant Flag!
+        const flagGrp = new THREE.Group();
+        flagGrp.position.set(0.08, 5.42, 0);
+        const fBlue = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.14, 0.05), new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.5 }));
+        fBlue.position.set(0.82, 0.07, 0); flagGrp.add(fBlue);
+        const fGold = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.14, 0.05), matGold);
+        fGold.position.set(0.78, -0.07, 0); flagGrp.add(fGold);
+        g.add(flagGrp);
+        maypoleFlag = flagGrp;
+
+        return shadows(g);
+      }
+
+      // --- 5. THE SPY HIDING BEHIND A CUTOUT WOODEN TREE (L'Espion) ---
+      function buildCarnivalSpy() {
+        const g = new THREE.Group();
+        const matCoat = new THREE.MeshStandardMaterial({ color: '#855834', roughness: 0.78 });
+        const matFedora = new THREE.MeshStandardMaterial({ color: '#5c3a21', roughness: 0.72 });
+        const matSkin = new THREE.MeshStandardMaterial({ color: '#f8cba6', roughness: 0.65 });
+        const matBinoc = new THREE.MeshStandardMaterial({ color: '#111827', roughness: 0.3, metalness: 0.5 });
+        const matOrbG = new THREE.MeshStandardMaterial({ color: '#4ade80', emissive: '#22c55e', emissiveIntensity: 0.9, roughness: 0.2 });
+
+        // Cute Cutout Wooden Tree Disguise right in front-left of the Spy!
+        const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.95, 0.12), matCrateA);
+        trunk.position.set(-0.48, 0.48, 0.16); g.add(trunk);
+        for (const [cx, cy, r] of [[-0.48, 1.18, 0.36], [-0.72, 0.98, 0.26], [-0.24, 1.00, 0.26]]) {
+          const lf = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 12), matPineLight);
+          lf.rotation.x = Math.PI / 2; lf.position.set(cx, cy, 0.16); g.add(lf);
+        }
+
+        // Spy character in trenchcoat + fedora + binoculars + glowing green orb staff!
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.92, 10), matCoat);
+        body.position.set(0.14, 0.48, 0); g.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), matSkin);
+        head.position.set(0.14, 1.10, 0); g.add(head);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.05, 14), matFedora);
+        brim.position.set(0.14, 1.24, 0); g.add(brim);
+        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.24, 12), matFedora);
+        crown.position.set(0.14, 1.36, 0); g.add(crown);
+        // Black binoculars held up to his eyes!
+        for (const bx of [0.06, 0.22]) {
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.22, 8), matBinoc);
+          lens.rotation.x = Math.PI / 2; lens.position.set(bx, 1.10, 0.24); g.add(lens);
+        }
+        // Wooden scout staff topped with glowing emerald orb
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.45, 7), matTimber);
+        st.position.set(0.50, 0.72, 0.10); g.add(st);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), matOrbG);
+        orb.position.set(0.50, 1.48, 0.10); g.add(orb);
+        // Generous invisible click hitbox so clicking anywhere on the Spy or his tree triggers cleanly!
+        const hitBox = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.95, 0.95, 1.85, 8),
+          new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.0, depthWrite: false })
+        );
+        hitBox.position.set(-0.08, 0.92, 0.08);
+        g.add(hitBox);
+
+        return shadows(g);
+      }
+
+      // --- 6. VILLAGE HERALD / BAILIFF + FESTIVE BAUBLE POSTS ---
+      function buildCarnivalHerald() {
+        const g = new THREE.Group();
+        const matTunic = new THREE.MeshStandardMaterial({ color: '#1e3a8a', roughness: 0.72 });
+        const matCap = new THREE.MeshStandardMaterial({ color: '#1f2937', roughness: 0.7 });
+        const matSkin = new THREE.MeshStandardMaterial({ color: '#f8cba6', roughness: 0.65 });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.78, 10), matTunic);
+        body.position.y = 0.42; g.add(body);
+        const sash = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.22, 0.14, 10), matLinen);
+        sash.position.y = 0.45; g.add(sash);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), matSkin);
+        head.position.y = 0.98; g.add(head);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.34, 8), matCap);
+        cap.position.y = 1.24; g.add(cap);
+        const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.35, 7), matTimber);
+        staff.position.set(0.32, 0.68, 0.08); g.add(staff);
+        return shadows(g);
+      }
+
+      function buildCarnivalBaublePost() {
+        const g = new THREE.Group();
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 1.05, 7), matTimber);
+        post.position.y = 0.52; g.add(post);
+        const redB = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), new THREE.MeshStandardMaterial({ color: '#ef4444', emissive: '#991b1b', emissiveIntensity: 0.35, roughness: 0.25 }));
+        redB.position.set(0.10, 0.86, 0.06); g.add(redB);
+        const grnB = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), new THREE.MeshStandardMaterial({ color: '#22c55e', emissive: '#166534', emissiveIntensity: 0.35, roughness: 0.25 }));
+        grnB.position.set(-0.08, 0.72, 0.08); g.add(grnB);
+        return shadows(g);
+      }
+
+      // Mount all 5 Authentic Carnival Attractions onto the sandy clearing in their exact semicircle layout!
+      const tentPos = groundAtUV(0.614, 0.442);
+      const tentObj = buildFortuneTellerTent();
+      tentObj.position.copy(tentPos); tentObj.rotation.y = 0.45; tentObj.scale.setScalar(1.22);
+      scene.add(tentObj);
+      circleColliders.push({ x: tentPos.x, z: tentPos.z, r: 2.15 });
+      registerInteractive(tentObj, '🔮 Tente de la Voyante (Prédictions & Sorts)', () => { chime(700, 0.25); openFortuneTellerModal(); });
+
+      const wheelPos = groundAtUV(0.654, 0.416);
+      const wheelObj = buildWheelOfFortune();
+      wheelObj.position.copy(wheelPos); wheelObj.rotation.y = -0.15; wheelObj.scale.setScalar(1.18);
+      scene.add(wheelObj);
+      circleColliders.push({ x: wheelPos.x, z: wheelPos.z, r: 1.35 });
+      registerInteractive(wheelObj, '🎡 Roue de la Fortune (1er tour gratuit !)', () => { chime(620, 0.22); openWheelModal(); });
+
+      const tombolaPos = groundAtUV(0.692, 0.436);
+      const tombolaObj = buildTombolaBooth();
+      tombolaObj.position.copy(tombolaPos); tombolaObj.rotation.y = -0.45; tombolaObj.scale.setScalar(1.18);
+      scene.add(tombolaObj);
+      addOBBFromObject(tombolaObj, 0.20);
+      registerInteractive(tombolaObj, '🎟️ Stand de Tombola / Loterie (Tickets)', () => { chime(660, 0.22); openTombolaModal(); });
+
+      const polePos = groundAtUV(0.724, 0.454);
+      const poleObj = buildAwardsMaypole();
+      poleObj.position.copy(polePos); poleObj.rotation.y = -0.35; poleObj.scale.setScalar(1.15);
+      scene.add(poleObj);
+      circleColliders.push({ x: polePos.x, z: polePos.z, r: 0.72 });
+      registerInteractive(poleObj, '🏆 Mât des Trophées du Village (Awards)', () => { chime(780, 0.28); openAwardsPoleModal(); });
+
+      const spyPos = groundAtUV(0.700, 0.494);
+      const spyObj = buildCarnivalSpy();
+      spyObj.position.copy(spyPos); spyObj.rotation.y = -0.68; spyObj.scale.setScalar(1.22);
+      scene.add(spyObj);
+      circleColliders.push({ x: spyPos.x, z: spyPos.z, r: 0.85 });
+      registerInteractive(spyObj, "🕵️ L'Espion de la Vallée (Rapport & Mission)", () => { chime(540, 0.22); openSpyModal(); });
+
+      const heraldPos = groundAtUV(0.660, 0.518);
+      const heraldObj = buildCarnivalHerald();
+      heraldObj.position.copy(heraldPos); heraldObj.rotation.y = -0.35; heraldObj.scale.setScalar(1.15);
+      scene.add(heraldObj);
+      circleColliders.push({ x: heraldPos.x, z: heraldPos.z, r: 0.55 });
+      registerInteractive(heraldObj, '📣 Héraut des Forains', () => {
+        chime(600, 0.2);
+        showToast('📣 « Bienvenue à la Fête Foraine ! Voyante, Roue, Tombola, Mât des Trophées et Espion t’attendent ! »');
+      });
+
+      // 3 Festive Red & Green Bauble Posts framing the sandy carnival clearing
+      for (const [bu, bv] of [[0.594, 0.472], [0.672, 0.416], [0.716, 0.514]]) {
+        const bp = buildCarnivalBaublePost();
+        bp.position.copy(groundAtUV(bu, bv));
+        scene.add(bp);
+      }
+    }
+
     // Wire ALL 9 Iconic Miramagia Walled City Shops + Village Tree + Carnival Area directly from the GLB!
     function wireValleyLandmarks() {
       // 1. Village Hero Tree
       villageTreeObj = valleyRoot.getObjectByName('Village_Hero_Tree');
       registerInteractive(villageTreeObj, "🌳 Arbre du Village (Arroser +15🪙 +5🔮)", waterVillageTree);
 
-      // 2. Carnival Area (Wheel & Purple Tent)
-      wheelRotor = valleyRoot.getObjectByName('Carnival_Wheel_Carousel');
-      registerInteractive(wheelRotor, '🎡 Roue de la Fortune des Forains', () => { chime(620, 0.22); openWheelModal(); });
-      for (const cname of ['Carnival_Purple_Tent', 'Carnival_Mini_Tent', 'Carnival_Caravan_E', 'Carnival_Striped_Stall']) {
-        const obj = valleyRoot.getObjectByName(cname);
-        registerInteractive(obj, '🎪 Chapiteau des Forains (Sorts & Coffrets)', () => { chime(680, 0.22); openTentModal(); });
-      }
+      // 2. Carnival Area (5 Authentic Hero Buildings & NPCs!)
+      buildCarnivalHeroArea();
 
       // 3. ALL 9 Official Miramagia City Shops & Services inside Walled Town!
       const cityBindings = [
@@ -3138,33 +3608,37 @@
 
     function openWheelModal() {
       closeAllModals();
+      const isFree = !carnivalStats.freeWheelUsed;
+      const cost = isFree ? 0 : 25;
       document.getElementById('fair-title').textContent = '🎡 Roue de la Fortune des Forains';
       document.getElementById('fair-body').innerHTML = `
-        Tente ta chance à la <b>Roue de la Fortune</b> pour gagner de l'Or, du Mana ou des graines rares !<br/>
-        <span style="color:#fde047;font-weight:800;">Coût d'un tour : 🪙 25</span>
-        <span style="color:#94a3b8;"> (Ton or : 🪙 ${gold})</span>
+        Fais tourner la <b>Roue de la Fortune</b> pour gagner de l'Or, du Mana, un Festin de Dragon ou des graines rares !<br/>
+        <span style="color:#fde047;font-weight:800;">${isFree ? '🎁 1er tour quotidien GRATUIT !' : 'Coût du tour : 🪙 25'}</span>
+        <span style="color:#94a3b8;"> (Ton or : 🪙 ${gold} · Tours joués : ${carnivalStats.wheelSpins})</span>
       `;
       const act = document.getElementById('fair-actions');
       act.innerHTML = '';
       const spinBtn = document.createElement('button');
       spinBtn.className = 'buy-btn';
       spinBtn.style.padding = '10px'; spinBtn.style.fontSize = '13px';
-      spinBtn.textContent = '🎡 Tourner la Roue (🪙 25)';
-      spinBtn.disabled = gold < 25;
-      spinBtn.style.opacity = gold < 25 ? '0.4' : '1';
+      spinBtn.textContent = isFree ? '🎡 Tourner la Roue (GRATUIT !)' : '🎡 Tourner la Roue (🪙 25)';
+      spinBtn.disabled = gold < cost;
+      spinBtn.style.opacity = gold < cost ? '0.4' : '1';
       spinBtn.onclick = () => {
-        if (gold < 25) return;
-        gold -= 25;
-        wheelSpinVel = 18 + Math.random() * 8;
+        if (gold < cost) return;
+        gold -= cost;
+        carnivalStats.freeWheelUsed = true;
+        carnivalStats.wheelSpins++;
+        wheelSpinVel = 22 + Math.random() * 10;
         const prizes = [
           { msg: '🪙 +60 Or !', fn: () => { gold += 60; } },
-          { msg: '🔮 +15 Mana !', fn: () => { mana += 15; } },
+          { msg: '🔮 +20 Mana !', fn: () => { mana += 20; } },
           { msg: '🌹 2× Graines de Rose Magique !', fn: () => { seeds.rose = (seeds.rose || 0) + 2; } },
           { msg: '🎉 JACKPOT ! 🪙 +100 Or !', fn: () => { gold += 100; } },
           { msg: '💎 1× Graine de Fougère Cristal !', fn: () => { seeds.kristall = (seeds.kristall || 0) + 1; } },
-          { msg: '🪙 +35 Or !', fn: () => { gold += 35; } },
+          { msg: '🐉 Festin de Dragon : +50 🪙 & +10 🔮 !', fn: () => { gold += 50; mana += 10; } },
           { msg: '🍇 2× Graines de Raisin Sauvage !', fn: () => { seeds.traube = (seeds.traube || 0) + 2; } },
-          { msg: '🔮 +25 Mana !', fn: () => { mana += 25; } },
+          { msg: '🔮 +30 Mana !', fn: () => { mana += 30; } },
         ];
         const win = prizes[Math.floor(Math.random() * prizes.length)];
         win.fn();
@@ -3177,53 +3651,217 @@
       document.getElementById('fair-overlay').classList.remove('hidden');
     }
 
-    function openTentModal() {
+    function openFortuneTellerModal() {
       closeAllModals();
-      document.getElementById('fair-title').textContent = '✨ Magie Foraine & Académie';
+      const isFree = !carnivalStats.freeFortuneUsed;
+      const cost = isFree ? 0 : 20;
       const growingCnt = plantedFlowers.filter(td => !td.mature).length;
+      document.getElementById('fair-title').textContent = '🔮 Tente de la Voyante (Boule de Cristal)';
       document.getElementById('fair-body').innerHTML = `
-        Lance un sortilège instantané sur ton jardin 9×9 ou ouvre un coffret mystère :<br/>
-        <span style="color:#94a3b8;">Plantes en train de pousser : <b>${growingCnt}</b> · Mana : 🔮 ${mana} · Or : 🪙 ${gold}</span>
+        Plonge ton regard dans la <b>Boule de Cristal</b> pour recevoir une prédiction magique et une bénédiction, ou lance une <b>Pluie de Pousse</b> sur ton jardin 9×9.<br/>
+        <span style="color:#e879f9;font-weight:700;">${isFree ? '✨ 1ère divination GRATUITE !' : 'Divination : 🪙 20'}</span>
+        <span style="color:#94a3b8;"> · Plantes en pousse : <b>${growingCnt}</b> · 🔮 ${mana} · 🪙 ${gold}</span>
       `;
       const act = document.getElementById('fair-actions');
       act.innerHTML = '';
+
+      const crystalBtn = document.createElement('button');
+      crystalBtn.className = 'upg-btn'; crystalBtn.style.padding = '10px';
+      crystalBtn.textContent = isFree ? '🔮 Consulter la Boule de Cristal (GRATUIT !)' : '🔮 Consulter la Boule de Cristal (🪙 20)';
+      crystalBtn.disabled = gold < cost;
+      crystalBtn.onclick = () => {
+        if (gold < cost) return;
+        gold -= cost;
+        carnivalStats.freeFortuneUsed = true;
+        carnivalStats.fortuneConsults++;
+        const visions = [
+          { msg: '✨ « Les étoiles annoncent l’abondance ! » (+45 🪙 Or)', fn: () => { gold += 45; } },
+          { msg: '✨ « Une aura bleue entoure ton dragon ! » (+22 🔮 Mana)', fn: () => { mana += 22; } },
+          { msg: '✨ « Une fleur de cristal germera bientôt ! » (+1 💎 Fougère Cristal)', fn: () => { seeds.kristall = (seeds.kristall || 0) + 1; } },
+          { msg: '✨ « Un parfum de roses emplit la vallée ! » (+2 🌹 Roses Magiques)', fn: () => { seeds.rose = (seeds.rose || 0) + 2; } },
+          { msg: '✨ « La pluie féerique bénit tes semis ! » (+20 🪙 & +10 🔮)', fn: () => { gold += 20; mana += 10; for (const td of plantedFlowers) if (!td.mature) td.progress = 0.99; } },
+        ];
+        const v = visions[Math.floor(Math.random() * visions.length)];
+        v.fn();
+        chime(780, 0.25); setTimeout(() => chime(1080, 0.35), 140);
+        renderSeedBar();
+        closeAllModals();
+        showToast(`🔮 Voyante : ${v.msg}`);
+      };
+      act.appendChild(crystalBtn);
+
       const rainBtn = document.createElement('button');
-      rainBtn.className = 'upg-btn';
-      rainBtn.style.padding = '10px';
-      rainBtn.textContent = '✨ Pluie de Pousse Instantanée (🔮 10 Mana ou 🪙 35)';
+      rainBtn.className = 'buy-btn'; rainBtn.style.padding = '10px';
+      rainBtn.textContent = '🌧️ Pluie de Pousse Instantanée (🔮 10 ou 🪙 35)';
       rainBtn.disabled = growingCnt === 0 || (mana < 10 && gold < 35);
       rainBtn.onclick = () => {
         if (growingCnt === 0) return;
         if (mana >= 10) mana -= 10;
         else if (gold >= 35) gold -= 35;
         else return;
-        for (const td of plantedFlowers) {
-          if (!td.mature) td.progress = 0.99;
-        }
+        for (const td of plantedFlowers) if (!td.mature) td.progress = 0.99;
         chime(740, 0.25); setTimeout(() => chime(1040, 0.4), 120);
         renderSeedBar();
         closeAllModals();
-        showToast('✨ Pluie magique ! Toutes tes plantes sont prêtes à récolter !');
+        showToast('🌧️ Pluie magique ! Toutes tes plantes sont prêtes à récolter !');
       };
       act.appendChild(rainBtn);
+      document.getElementById('fair-overlay').classList.remove('hidden');
+    }
 
-      const giftBtn = document.createElement('button');
-      giftBtn.className = 'sell-btn';
-      giftBtn.style.padding = '10px';
-      giftBtn.textContent = '🎁 Coffret Mystère de Graines (🪙 40)';
-      giftBtn.disabled = gold < 40;
-      giftBtn.onclick = () => {
-        if (gold < 40) return;
-        gold -= 40;
-        seeds.kuerbis = (seeds.kuerbis || 0) + 1;
-        seeds.rose = (seeds.rose || 0) + 1;
-        chime(820, 0.3);
+    function openTombolaModal() {
+      closeAllModals();
+      document.getElementById('fair-title').textContent = '🎟️ Stand de Tombola & Loterie';
+      document.getElementById('fair-body').innerHTML = `
+        Pioche un ou plusieurs <b>tickets roulés</b> dans les bocaux en verre pour tenter de décrocher le <b>Gros Lot Miramagia</b> !<br/>
+        <span style="color:#f472b6;font-weight:800;">Tickets tirés : ${carnivalStats.tombolaTickets}</span>
+        <span style="color:#94a3b8;"> · Ton or : 🪙 ${gold}</span>
+      `;
+      const act = document.getElementById('fair-actions');
+      act.innerHTML = '';
+
+      function drawTickets(count, cost) {
+        if (gold < cost) return;
+        gold -= cost;
+        carnivalStats.tombolaTickets += count;
+        const results = [];
+        for (let i = 0; i < count; i++) {
+          const r = Math.random();
+          if (r < 0.14) { gold += 120; results.push('🏆 GROS LOT +120 🪙'); }
+          else if (r < 0.34) { seeds.kristall = (seeds.kristall || 0) + 1; seeds.rose = (seeds.rose || 0) + 1; results.push('💎+🌹 Graines Rares'); }
+          else if (r < 0.58) { mana += 28; results.push('🔮 +28 Mana'); }
+          else if (r < 0.80) { seeds.kuerbis = (seeds.kuerbis || 0) + 2; gold += 20; results.push('🎃 ×2 + 20 🪙'); }
+          else { gold += 12; seeds.karotte = (seeds.karotte || 0) + 2; results.push('🥕 ×2 + 12 🪙'); }
+        }
+        chime(640, 0.2); setTimeout(() => chime(920, 0.32), 130);
         renderSeedBar();
         closeAllModals();
-        showToast('🎁 Reçu : +1 🎃 Citrouille et +1 🌹 Rose Magique !');
-      };
-      act.appendChild(giftBtn);
+        showToast(`🎟️ Tombola (${count} ticket${count > 1 ? 's' : ''}) : ${results.join(' · ')}`);
+      }
+
+      const b1 = document.createElement('button');
+      b1.className = 'buy-btn'; b1.style.padding = '10px';
+      b1.textContent = '🎟️ Tirer 1 Ticket de Tombola (🪙 15)';
+      b1.disabled = gold < 15;
+      b1.onclick = () => drawTickets(1, 15);
+      act.appendChild(b1);
+
+      const b3 = document.createElement('button');
+      b3.className = 'sell-btn'; b3.style.padding = '10px';
+      b3.textContent = '🎟️🎟️🎟️ Pack de 3 Tickets (🪙 40)';
+      b3.disabled = gold < 40;
+      b3.onclick = () => drawTickets(3, 40);
+      act.appendChild(b3);
       document.getElementById('fair-overlay').classList.remove('hidden');
+    }
+
+    function openAwardsPoleModal() {
+      closeAllModals();
+      const totalUpgrades = (buildingLevels.store - 1) + (buildingLevels.druid - 1) + (buildingLevels.dragon - 1) + (buildingLevels.mana - 1);
+      const AWARDS = [
+        { id: 'harvest',  title: '🌱 Apprenti Jardinier',    desc: 'Récolter au moins 1 plante',           done: carnivalStats.harvestCount >= 1,    g: 25, m: 5 },
+        { id: 'tree',     title: "🌳 Ami de l'Arbre",        desc: "Arroser l'Arbre du Village",           done: treeWaterCount >= 1,                g: 30, m: 10 },
+        { id: 'neighbor', title: '🤝 Bon Voisin',            desc: 'Arroser 1 ferme voisine',              done: carnivalStats.neighborsHelped >= 1, g: 30, m: 10 },
+        { id: 'fair',     title: '🎡 Chanceux des Forains',  desc: 'Jouer à la Roue ou la Tombola',        done: (carnivalStats.wheelSpins + carnivalStats.tombolaTickets) >= 1, g: 35, m: 10 },
+        { id: 'fortune',  title: '🔮 Voyant Mystique',       desc: 'Consulter la Voyante',                 done: carnivalStats.fortuneConsults >= 1, g: 35, m: 15 },
+        { id: 'builder',  title: '🏗️ Bâtisseur de la Vallée', desc: 'Améliorer 1 bâtiment de ta ferme',    done: totalUpgrades >= 1,                 g: 60, m: 20 },
+      ];
+      // Update golden shields on the 3D Maypole!
+      AWARDS.forEach((aw, idx) => {
+        if (maypoleShieldMats[idx]) {
+          maypoleShieldMats[idx].color.set(aw.done ? '#facc15' : '#e2e8f0');
+        }
+      });
+      const unlockedCnt = AWARDS.filter(a => a.done).length;
+      document.getElementById('fair-title').textContent = `🏆 Mât des Trophées (${unlockedCnt}/6)`;
+      document.getElementById('fair-body').innerHTML = `
+        Les blasons du <b>Mât de Mai</b> s'illuminent en or à chaque succès débloqué dans la vallée !
+      `;
+      const act = document.getElementById('fair-actions');
+      act.innerHTML = '';
+      for (const aw of AWARDS) {
+        const claimed = !!carnivalStats.claimedAwards[aw.id];
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);';
+        row.innerHTML = `<div style="font-size:12px;"><b>${aw.title}</b><br/><span style="color:#94a3b8;font-size:11px;">${aw.desc}</span></div>`;
+        const btn = document.createElement('button');
+        btn.className = claimed ? 'sell-btn' : (aw.done ? 'buy-btn' : 'upg-btn');
+        btn.style.cssText = 'padding:6px 10px;font-size:11px;white-space:nowrap;';
+        if (claimed) { btn.textContent = '✅ Réclamé'; btn.disabled = true; btn.style.opacity = '0.5'; }
+        else if (aw.done) {
+          btn.textContent = `🏆 +${aw.g}🪙 +${aw.m}🔮`;
+          btn.onclick = () => {
+            carnivalStats.claimedAwards[aw.id] = true;
+            gold += aw.g; mana += aw.m;
+            chime(880, 0.35);
+            renderSeedBar();
+            openAwardsPoleModal();
+            showToast(`🏆 Trophée réclamé : ${aw.title} (+${aw.g} 🪙, +${aw.m} 🔮) !`);
+          };
+        } else { btn.textContent = '🔒 Verrouillé'; btn.disabled = true; btn.style.opacity = '0.45'; }
+        row.appendChild(btn);
+        act.appendChild(row);
+      }
+      document.getElementById('fair-overlay').classList.remove('hidden');
+    }
+
+    function openSpyModal() {
+      closeAllModals();
+      const now = Date.now();
+      const readyNeighbors = neighborFarms.filter(nf => (now - nf.lastHelped) >= 20000);
+      document.getElementById('fair-title').textContent = "🕵️ Rapport de l'Espion de la Vallée";
+      const listHtml = neighborFarms.map(nf => {
+        const rem = Math.max(0, Math.ceil((20000 - (now - nf.lastHelped)) / 1000));
+        return `<div style="font-size:12px;margin:2px 0;">• <b>${nf.name}</b> : ${rem === 0 ? '<span style="color:#4ade80;">✅ Prête à arroser (+10🪙 +3🔮)</span>' : `<span style="color:#94a3b8;">⏳ ${rem}s</span>`}</div>`;
+      }).join('');
+      document.getElementById('fair-body').innerHTML = `
+        « Chut ! Mes jumelles surveillent toute la vallée... »<br/>
+        <div style="margin:8px 0;padding:8px;border-radius:10px;background:rgba(0,0,0,0.28);">${listHtml}</div>
+      `;
+      const act = document.getElementById('fair-actions');
+      act.innerHTML = '';
+
+      if (readyNeighbors.length > 0) {
+        const goBtn = document.createElement('button');
+        goBtn.className = 'buy-btn'; goBtn.style.padding = '9px';
+        goBtn.textContent = `🔍 Pointer la caméra vers ${readyNeighbors[0].name}`;
+        goBtn.onclick = () => {
+          const p = readyNeighbors[0].grp.getWorldPosition(new THREE.Vector3());
+          playerFollowMode = false;
+          setCam(p.x + 8, p.y + 14, p.z + 17, p.x, p.y + 1.0, p.z);
+          closeAllModals();
+          showToast(`🕵️ L'Espion te montre ${readyNeighbors[0].name} ! Clique sur son champ pour l'arroser.`);
+        };
+        act.appendChild(goBtn);
+      }
+
+      const missionBtn = document.createElement('button');
+      missionBtn.className = 'upg-btn'; missionBtn.style.padding = '10px';
+      missionBtn.textContent = "🕵️ Envoyer l'Espion chercher un trésor (🪙 10)";
+      missionBtn.disabled = gold < 10;
+      missionBtn.onclick = () => {
+        if (gold < 10) return;
+        gold -= 10;
+        carnivalStats.spyMissions++;
+        const finds = [
+          { msg: 'une bourse oubliée (+35 🪙 Or) !', fn: () => { gold += 35; } },
+          { msg: 'un cristal caché (+14 🔮 Mana) !', fn: () => { mana += 14; } },
+          { msg: 'un sachet de graines (+1 🌹 Rose & +15 🪙) !', fn: () => { seeds.rose = (seeds.rose || 0) + 1; gold += 15; } },
+          { msg: 'un coffret secret (+48 🪙 Or) !', fn: () => { gold += 48; } },
+        ];
+        const f = finds[Math.floor(Math.random() * finds.length)];
+        f.fn();
+        chime(700, 0.25);
+        renderSeedBar();
+        closeAllModals();
+        showToast(`🕵️ Mission réussie ! L'Espion a déniché ${f.msg}`);
+      };
+      act.appendChild(missionBtn);
+      document.getElementById('fair-overlay').classList.remove('hidden');
+    }
+
+    function openTentModal() {
+      openFortuneTellerModal();
     }
 
     function openManaTraderModal() {
@@ -3598,6 +4236,7 @@
             }
             const mGain = getManaReward(spec);
             harvestInv[spec.id] = (harvestInv[spec.id] || 0) + spec.yieldQty;
+            carnivalStats.harvestCount++;
             mana += mGain;
             playerFieldGroup.remove(td.plantObj);
             if (td.readyRing) playerFieldGroup.remove(td.readyRing);
@@ -3655,8 +4294,8 @@
       setCam(p.x + 2, p.y + 26, p.z + 30, p.x, p.y + 1.2, p.z + 1.5);
     }
     function focusCarnival() {
-      const p = wheelRotor ? wheelRotor.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(20, 4.2, -3.5);
-      setCam(p.x + 4, p.y + 15, p.z + 19, p.x, p.y + 1.2, p.z);
+      const p = carnivalCenterPos;
+      setCam(p.x - 1.5, p.y + 13.5, p.z + 18.5, p.x + 1.0, p.y + 1.4, p.z - 0.5);
     }
     function focusCity() {
       const { pos } = getSocketPose('Socket_City_Market', new THREE.Vector3(2, 4.4, -25.5));
@@ -3908,8 +4547,14 @@
         nb.mesh.rotation.y = t * 0.6 + nb.phase;
       }
       if (wheelRotor) {
-        wheelRotor.rotation.y += (0.28 + wheelSpinVel) * dt;
+        wheelRotor.rotation.z -= (0.35 + wheelSpinVel) * dt;
         wheelSpinVel *= Math.pow(0.28, dt);
+      }
+      if (carnivalCrystalOrb) {
+        carnivalCrystalOrb.material.emissiveIntensity = 0.65 + Math.sin(t * 3.4) * 0.35;
+      }
+      if (maypoleFlag) {
+        maypoleFlag.rotation.y = Math.sin(t * 2.8) * 0.22;
       }
 
       // =======================================================================
