@@ -2643,36 +2643,25 @@
     }
 
     function createStylizedGrassTuftGeo() {
-      // 3 crossed delicate low grass blades (soft, velvety, discreet meadow carpet!)
+      // 3 crossed outward-leaning 3D Ghibli grass clump cards (6 tris per lush ~40-blade clump!)
       const positions = [];
       const normals = [];
       const uvs = [];
-      const angles = [0, Math.PI * 0.34, Math.PI * 0.68];
-      for (let b = 0; b < 3; b++) {
-        const a = angles[b];
+      const angles = [0, Math.PI / 3, (2 * Math.PI) / 3];
+      const w = 1.12;
+      const h = 0.56;
+      for (let c = 0; c < 3; c++) {
+        const a = angles[c];
         const ca = Math.cos(a), sa = Math.sin(a);
-        const ox = (b - 1) * 0.045;
-        const oz = ((b % 2) - 0.5) * 0.045;
-        const hw = 0.058;
-        const mw = 0.032;
-        const h1 = 0.14;
-        const h2 = 0.25 + (b === 1 ? 0.05 : 0.0);
-        const lean = 0.055 * (b - 1);
-        const p0 = [ox - ca * hw, 0.0, oz - sa * hw];
-        const p1 = [ox + ca * hw, 0.0, oz + sa * hw];
-        const p2 = [ox - ca * mw + lean * 0.4, h1, oz - sa * mw + lean * 0.2];
-        const p3 = [ox + ca * mw + lean * 0.4, h1, oz + sa * mw + lean * 0.2];
-        const p4 = [ox + lean, h2, oz + lean * 0.5];
-        const tris = [
-          [p0, p1, p3, [0, 0], [1, 0], [1, 0.55]],
-          [p0, p3, p2, [0, 0], [1, 0.55], [0, 0.55]],
-          [p2, p3, p4, [0, 0.55], [1, 0.55], [0.5, 1.0]],
-        ];
-        for (const [v0, v1, v2, uv0, uv1, uv2] of tris) {
-          positions.push(...v0, ...v1, ...v2);
-          normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
-          uvs.push(...uv0, ...uv1, ...uv2);
-        }
+        const px = -sa * 0.11, pz = ca * 0.11; // slight outward lean for lush 3/4 view fullness!
+        const v0 = [-ca * w * 0.5, -0.03, -sa * w * 0.5];
+        const v1 = [ ca * w * 0.5, -0.03,  sa * w * 0.5];
+        const v2 = [ ca * w * 0.54 + px, h,  sa * w * 0.54 + pz];
+        const v3 = [-ca * w * 0.54 + px, h, -sa * w * 0.54 + pz];
+        positions.push(...v0, ...v1, ...v2, ...v0, ...v2, ...v3);
+        // Upward-facing smooth Ghibli normals -> soft luminous shading with zero dark backface seams!
+        for (let k = 0; k < 6; k++) normals.push(0, 1, 0);
+        uvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -2756,106 +2745,131 @@
         const ray = new THREE.Raycaster();
         const down = new THREE.Vector3(0, -1, 0);
         const origin = new THREE.Vector3();
-        const maxGrass = ultraQuality ? 4600 : 2100;
         const maxDaisies = ultraQuality ? 420 : 190;
-        const maxBushes = ultraQuality ? 75 : 38;
+        const maxPetals = ultraQuality ? 950 : 420;
+        const maxBushes = ultraQuality ? 65 : 32;
         const grassSpots = [];
         const daisySpots = [];
+        const petalSpots = [];
         const bushSpots = [];
 
-        const attempts = ultraQuality ? 13500 : 6500;
-        for (let i = 0; i < attempts && grassSpots.length < maxGrass; i++) {
-          const x = (rand() - 0.5) * 144;
-          const z = -54 + rand() * 116;
-          if (isPointInsideCollider(x, z, 0.72)) continue;
-          let onFarmPlot = false;
-          for (let f = 0; f < farmClearCenters.length; f++) {
-            const fc = farmClearCenters[f];
-            if (Math.abs(x - fc.x) < 6.4 && Math.abs(z - fc.z) < 6.4) { onFarmPlot = true; break; }
-          }
-          if (onFarmPlot) continue;
-
-          // Organic density modulation (natural soft clumps & calmer breathing zones — never a uniform grid!)
-          const organicWave = Math.sin(x * 0.095 + Math.cos(z * 0.085) * 1.6) * Math.cos(z * 0.105 - Math.sin(x * 0.075) * 1.4);
-          const densityProb = 0.42 + (organicWave * 0.5 + 0.5) * 0.55;
-          if (rand() > densityProb) continue;
-
-          origin.set(x, 34, z);
-          ray.set(origin, down);
-          const hits = ray.intersectObject(valleyTerrainMesh, false);
-          if (!hits.length) continue;
-          const h = hits[0];
-          if (h.point.y < WATER_SURFACE_Y + 0.28 || h.point.y > 8.4) continue;
-          if (h.face && h.face.normal.y < 0.87) continue;
-
-          let r = 105, g = 158, b = 62;
-          if (imgData && h.uv) {
-            const u = ((h.uv.x % 1) + 1) % 1;
-            const v = ((h.uv.y % 1) + 1) % 1;
-            const px = Math.min(sampleRes - 1, Math.floor(u * sampleRes));
-            const py = Math.min(sampleRes - 1, Math.floor(v * sampleRes));
-            const idx = (py * sampleRes + px) * 4;
-            r = imgData[idx]; g = imgData[idx + 1]; b = imgData[idx + 2];
-            // Only spawn grass on green meadow pixels (never on beaten earth paths, cobbles, or sand!)
-            if (!(g > r + 10 && g > b + 15 && g > 68)) continue;
-          }
-
-          grassSpots.push({
-            x, y: h.point.y - 0.015, z,
-            rot: rand() * Math.PI * 2,
-            sx: 0.72 + rand() * 0.52,
-            sy: 0.62 + rand() * 0.55,
-            r, g, b
-          });
-
-          // Delicate white daisies grouped in natural little bouquets of 2-4 blooms!
-          if (daisySpots.length < maxDaisies && rand() < 0.036) {
-            const bouquetCount = 2 + Math.floor(rand() * 3);
-            for (let d = 0; d < bouquetCount && daisySpots.length < maxDaisies; d++) {
-              const ang = rand() * Math.PI * 2;
-              const dist = d === 0 ? 0 : (0.16 + rand() * 0.36);
-              daisySpots.push({
-                x: x + Math.cos(ang) * dist,
-                y: h.point.y + 0.10 + rand() * 0.08,
-                z: z + Math.sin(ang) * dist,
-                s: 0.095 + rand() * 0.055,
-                rot: rand() * Math.PI * 2,
-                tiltX: (rand() - 0.5) * 0.28,
-                tiltZ: (rand() - 0.5) * 0.28
-              });
+        // Dense jittered-grid sampling across playable green meadows -> lush overlapping 3D Ghibli lawn carpet!
+        const gridStep = ultraQuality ? 1.08 : 1.55;
+        for (let gx = -72; gx <= 72; gx += gridStep) {
+          for (let gz = -48; gz <= 60; gz += gridStep) {
+            const x = gx + (rand() - 0.5) * gridStep * 0.92;
+            const z = gz + (rand() - 0.5) * gridStep * 0.92;
+            if (isPointInsideCollider(x, z, 0.72)) continue;
+            let onFarmPlot = false;
+            for (let f = 0; f < farmClearCenters.length; f++) {
+              const fc = farmClearCenters[f];
+              if (Math.abs(x - fc.x) < 6.4 && Math.abs(z - fc.z) < 6.4) { onFarmPlot = true; break; }
             }
-          }
+            if (onFarmPlot) continue;
 
-          // Subtle, natural soft bushes tucked discreetly in meadows & near cottages/rocks
-          if (bushSpots.length < maxBushes && rand() < 0.032 && !isPointInsideCollider(x, z, 1.55)) {
-            let tooClose = false;
-            for (let bIdx = 0; bIdx < bushSpots.length; bIdx++) {
-              const bs = bushSpots[bIdx];
-              const dx = bs.x - x, dz = bs.z - z;
-              if (dx * dx + dz * dz < 18.0) { tooClose = true; break; }
+            // Gentle organic density variation so meadows feel natural (never mechanical!)
+            const organicWave = Math.sin(x * 0.11 + Math.cos(z * 0.09) * 1.5) * Math.cos(z * 0.12 - Math.sin(x * 0.08) * 1.3);
+            if (rand() > 0.76 + organicWave * 0.20) continue;
+
+            origin.set(x, 34, z);
+            ray.set(origin, down);
+            const hits = ray.intersectObject(valleyTerrainMesh, false);
+            if (!hits.length) continue;
+            const h = hits[0];
+            if (h.point.y < WATER_SURFACE_Y + 0.28 || h.point.y > 8.4) continue;
+            if (h.face && h.face.normal.y < 0.87) continue;
+
+            let r = 98, g = 160, b = 60;
+            if (imgData && h.uv) {
+              const u = ((h.uv.x % 1) + 1) % 1;
+              const v = ((h.uv.y % 1) + 1) % 1;
+              const px = Math.min(sampleRes - 1, Math.floor(u * sampleRes));
+              const py = Math.min(sampleRes - 1, Math.floor(v * sampleRes));
+              const idx = (py * sampleRes + px) * 4;
+              r = imgData[idx]; g = imgData[idx + 1]; b = imgData[idx + 2];
+              // Strictly stay on green meadows (100% clear of beaten-earth paths, cobblestones & plazas!)
+              if (!(g > r + 10 && g > b + 15 && g > 68)) continue;
             }
-            if (!tooClose) {
-              bushSpots.push({
-                x, y: h.point.y - 0.04, z,
-                s: 0.38 + rand() * 0.34,
-                sy: 0.32 + rand() * 0.26,
-                rot: rand() * Math.PI * 2,
-                colorIdx: Math.floor(rand() * 100)
-              });
+
+            const sy = 0.72 + rand() * 0.52;
+            grassSpots.push({
+              x, y: h.point.y - 0.02, z,
+              rot: rand() * Math.PI * 2,
+              sx: 0.78 + rand() * 0.56,
+              sy,
+              r, g, b
+            });
+
+            // Tiny pastel pink, soft rose, creamy white & warm yellow petals nestled right in the grass tips!
+            if (petalSpots.length < maxPetals && rand() < 0.11) {
+              const cnt = 1 + (rand() < 0.45 ? 1 : 0);
+              for (let p = 0; p < cnt && petalSpots.length < maxPetals; p++) {
+                petalSpots.push({
+                  x: x + (rand() - 0.5) * 0.65,
+                  y: h.point.y + 0.24 + sy * 0.16 + rand() * 0.08,
+                  z: z + (rand() - 0.5) * 0.65,
+                  s: 0.055 + rand() * 0.045,
+                  rot: rand() * Math.PI * 2,
+                  colorIdx: Math.floor(rand() * 100)
+                });
+              }
+            }
+
+            // Delicate white-and-gold daisies in natural bouquets of 2-3 blooms!
+            if (daisySpots.length < maxDaisies && rand() < 0.024) {
+              const bouquetCount = 2 + Math.floor(rand() * 2);
+              for (let d = 0; d < bouquetCount && daisySpots.length < maxDaisies; d++) {
+                const ang = rand() * Math.PI * 2;
+                const dist = d === 0 ? 0 : (0.18 + rand() * 0.34);
+                daisySpots.push({
+                  x: x + Math.cos(ang) * dist,
+                  y: h.point.y + 0.26 + rand() * 0.12,
+                  z: z + Math.sin(ang) * dist,
+                  s: 0.095 + rand() * 0.05,
+                  rot: rand() * Math.PI * 2,
+                  tiltX: (rand() - 0.5) * 0.25,
+                  tiltZ: (rand() - 0.5) * 0.25
+                });
+              }
+            }
+
+            // Subtle, soft natural bushes tucked discreetly near meadow edges
+            if (bushSpots.length < maxBushes && rand() < 0.014 && !isPointInsideCollider(x, z, 1.55)) {
+              let tooClose = false;
+              for (let bIdx = 0; bIdx < bushSpots.length; bIdx++) {
+                const bs = bushSpots[bIdx];
+                const dx = bs.x - x, dz = bs.z - z;
+                if (dx * dx + dz * dz < 22.0) { tooClose = true; break; }
+              }
+              if (!tooClose) {
+                bushSpots.push({
+                  x, y: h.point.y - 0.04, z,
+                  s: 0.38 + rand() * 0.32,
+                  sy: 0.32 + rand() * 0.24,
+                  rot: rand() * Math.PI * 2,
+                  colorIdx: Math.floor(rand() * 100)
+                });
+              }
             }
           }
         }
 
         if (grassSpots.length > 0) {
+          const grassCardTex = texLoader.load('./assets/grass_clump_ghibli.png');
+          grassCardTex.colorSpace = THREE.SRGBColorSpace;
+          grassCardTex.anisotropy = MAX_ANISO;
+
           const grassGeo = createStylizedGrassTuftGeo();
           const grassMat = new THREE.MeshStandardMaterial({
+            map: grassCardTex,
             color: '#ffffff',
-            roughness: 0.88,
+            alphaTest: 0.45,
+            roughness: 0.86,
             metalness: 0.0,
             side: THREE.DoubleSide,
           });
           grassMat.userData.__cineEnhanced = true;
-          grassMat.customProgramCacheKey = () => 'miramagia_soft_carpet_grass_v3';
+          grassMat.customProgramCacheKey = () => 'miramagia_ghibli_clump_grass_v4';
           grassMat.onBeforeCompile = (shader) => {
             shader.uniforms.uCineTime = CINE_UNIFORMS.uTime;
             shader.uniforms.uFogSunDir = CINE_UNIFORMS.uSunDir;
@@ -2873,9 +2887,9 @@
                 `#include <begin_vertex>
                 vGrassTip = clamp(uv.y, 0.0, 1.0);
                 vec4 gWp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
-                // Gentle velvety breeze ripple across the soft meadow carpet
-                float gust = sin(uCineTime * 1.85 + gWp.x * 0.14 + gWp.z * 0.11) * 0.075
-                           + cos(uCineTime * 2.9 - gWp.x * 0.28 + gWp.z * 0.22) * 0.028;
+                // Gentle Studio Ghibli rolling wind wave across the lush 3D grass clumps!
+                float gust = sin(uCineTime * 1.9 + gWp.x * 0.14 + gWp.z * 0.11) * 0.095
+                           + cos(uCineTime * 3.0 - gWp.x * 0.27 + gWp.z * 0.21) * 0.035;
                 float bend = vGrassTip * vGrassTip;
                 transformed.x += gust * bend;
                 transformed.z += gust * 0.65 * bend;
@@ -2891,17 +2905,10 @@
                 varying vec3 vGrassWp;`
               )
               .replace(
-                '#include <color_fragment>',
-                `#include <color_fragment>
-                // Seamless, discreet velvety blend into the meadow ground underneath
-                diffuseColor.rgb *= mix(0.88, 1.12, vGrassTip);
-                diffuseColor.rgb += vec3(0.04, 0.05, 0.0) * vGrassTip;`
-              )
-              .replace(
                 '#include <opaque_fragment>',
                 `vec3 gView = normalize(cameraPosition - vGrassWp);
-                float gBack = pow(clamp(dot(gView, -normalize(uFogSunDir)), 0.0, 1.0), 3.0);
-                outgoingLight += diffuseColor.rgb * uFogSunCol * gBack * 0.26 * vGrassTip;
+                float gBack = pow(clamp(dot(gView, -normalize(uFogSunDir)), 0.0, 1.0), 2.8);
+                outgoingLight += diffuseColor.rgb * uFogSunCol * gBack * 0.30 * vGrassTip;
                 #include <opaque_fragment>`
               );
           };
@@ -2916,10 +2923,12 @@
             dummy.scale.set(s.sx, s.sy, s.sx);
             dummy.updateMatrix();
             grassInstancedMesh.setMatrixAt(i, dummy.matrix);
+            // Subtle sunlit/shaded tint variation around the painted Ghibli clump palette
+            const lumMod = 0.86 + ((s.g / 255) - 0.5) * 0.42;
             tmpCol.setRGB(
-              Math.min(1, (s.r / 255) * 1.04),
-              Math.min(1, (s.g / 255) * 1.06),
-              Math.min(1, (s.b / 255) * 0.96)
+              Math.min(1.08, lumMod * (0.96 + (i % 7) * 0.015)),
+              Math.min(1.10, lumMod * (1.00 + (i % 5) * 0.014)),
+              Math.min(1.02, lumMod * 0.94)
             );
             grassInstancedMesh.setColorAt(i, tmpCol);
           }
@@ -2928,6 +2937,32 @@
           grassInstancedMesh.castShadow = false;
           grassInstancedMesh.receiveShadow = true;
           livingValleyGroup.add(grassInstancedMesh);
+        }
+
+        // Tiny pastel pink, soft rose, creamy white & warm yellow petals nestled in the 3D grass!
+        if (petalSpots.length > 0) {
+          const pGeo = new THREE.DodecahedronGeometry(1.0, 0);
+          const pMat = new THREE.MeshStandardMaterial({
+            color: '#ffffff', roughness: 0.72, metalness: 0.0
+          });
+          enhanceMaterialCinematic(pMat, false);
+          const petalMesh = new THREE.InstancedMesh(pGeo, pMat, petalSpots.length);
+          const dummy = new THREE.Object3D();
+          const pPal = ['#f4b4c4', '#e3828e', '#f8f9f2', '#f2c230', '#f6c8d2'];
+          const tmpCol = new THREE.Color();
+          for (let i = 0; i < petalSpots.length; i++) {
+            const p = petalSpots[i];
+            dummy.position.set(p.x, p.y, p.z);
+            dummy.rotation.set(0.2, p.rot, 0.15);
+            dummy.scale.set(p.s * 1.25, p.s * 0.42, p.s * 0.95);
+            dummy.updateMatrix();
+            petalMesh.setMatrixAt(i, dummy.matrix);
+            tmpCol.set(pPal[p.colorIdx % pPal.length]);
+            petalMesh.setColorAt(i, tmpCol);
+          }
+          petalMesh.instanceMatrix.needsUpdate = true;
+          if (petalMesh.instanceColor) petalMesh.instanceColor.needsUpdate = true;
+          livingValleyGroup.add(petalMesh);
         }
 
         // Delicate 5-petal white daisies with warm golden centers in natural bouquets!
