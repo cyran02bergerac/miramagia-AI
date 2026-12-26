@@ -287,6 +287,7 @@
           <button class="btn" id="btn-sun">☀️ Jour / Crépuscule</button>
           <button class="btn" id="btn-cine" style="color:#a7f3d0;">✨ Cinématique : ON</button>
           <button class="btn" id="btn-quality" style="color:#fde68a;">🎮 Qualité : Ultra</button>
+          <button class="btn" id="btn-tech-notes" style="color:#93c5fd;">🎨 Notes Tech : AO & UVs</button>
           <button class="btn" id="btn-reset-save" style="color:#fca5a5;">🔄 Nouvelle Partie</button>
         </div>
       </div>
@@ -424,6 +425,30 @@
         <button class="tab-btn" id="qtab-chapter">📋 Quêtes de Chapitre</button>
       </div>
       <div class="modal-scroll" id="quests-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+    </div>
+  </div>
+
+  <!-- NOTES TECHNIQUES : BAKED VERTEX AO (COLOR_0) & UNWRAPPED UVs (TEXCOORD_0) -->
+  <div class="shop-overlay hidden" id="tech-overlay">
+    <div class="shop-modal" style="width:560px;">
+      <div class="shop-head">
+        <h2>🎨 Notes Techniques — AO &amp; UVs</h2>
+        <button class="btn" id="btn-close-tech">Fermer ✕</button>
+      </div>
+      <div style="font-size:13px;color:#e2e8f0;line-height:1.6;display:flex;flex-direction:column;gap:10px;">
+        <div style="background:rgba(56,189,248,0.10);border:1px solid rgba(125,211,252,0.32);border-radius:10px;padding:10px 12px;">
+          <b style="color:#fde68a;">1. Baked Ambient Occlusion en Vertex Colors (<code>COLOR_0</code>)</b><br/>
+          Tous les <b>373 primitives / 82 meshes</b> de <code>miramagia_rpg_valley_v2.glb</code> contiennent désormais une occlusion ambiante pré-calculée (raytracing hémisphérique BVH 20 rayons par sommet + assombrissement sous les toits, crevasses des falaises et contact au sol), avec une teinte bleu-ardoise douce dans les zones ombragées.
+        </div>
+        <div style="background:rgba(167,243,208,0.09);border:1px solid rgba(110,231,183,0.30);border-radius:10px;padding:10px 12px;">
+          <b style="color:#a7f3d0;">2. UVs Dépliés Pré-Calculés (<code>TEXCOORD_0</code>)</b><br/>
+          Les <b>365 primitives</b> qui n'avaient aucun UV dans le GLB d'origine disposent maintenant d'UVs triplanaires alignés sur les normales directement intégrés dans le fichier (<b>373 / 373</b>), tout en préservant les UVs haute définition de <code>Valley_Terrain</code>.
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:9px 12px;">
+          <span style="font-size:12px;color:#cbd5e1;">Compare en direct l'effet du Baked Vertex AO :</span>
+          <button class="btn active" id="btn-toggle-ao">☀️ Baked AO : ON</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -3437,8 +3462,12 @@
       Mat_Soil_Dark:     makeStoneMat('#634926', '#4d371b', '#362612', 713),
       Mat_Mana_Stone:    makeStoneMat('#8f99a3', '#6f7985', '#4a535e', 714),
     };
+    let bakedAoEnabled = true;
+    const bakedAoMats = new Set();
     for (const [k, mat] of Object.entries(UNIFIED_MATS)) {
       const isTreeCanopy = k.startsWith('Mat_Spruce_') || k.startsWith('Mat_Larch_') || k.startsWith('Mat_Blossom');
+      mat.vertexColors = true;
+      bakedAoMats.add(mat);
       enhanceMaterialCinematic(mat, isTreeCanopy);
     }
 
@@ -3449,20 +3478,27 @@
       const pn = (node.parent && node.parent.name) ? node.parent.name : '';
       if (n === 'Valley_Terrain' || n === 'Alpine_River_Water' || n === 'Waterfall_Cascade' || n.startsWith('Waterfall_Foam_')) return;
 
-      // Apply crisp world-scale triplanar UVs once per unique geometry so hand-painted textures tile seamlessly!
+      // Use baked GLB TEXCOORD_0 UVs directly; only synthesize triplanar UVs if a mesh has no UV attribute
       if (!harmonizedGeos.has(node.geometry)) {
-        const isTree = n.startsWith('Tree_') || pn.startsWith('Tree_') || n.startsWith('OuterTree_') || pn.startsWith('OuterTree_') || n.startsWith('Blossom_') || pn.startsWith('Blossom_') || n.startsWith('Village_Hero_Tree') || pn.startsWith('Village_Hero_Tree');
-        const isRoof = (node.material.name || '').startsWith('Mat_Roof_');
-        const tileScale = isRoof ? 1.85 : (isTree ? 2.4 : 2.3);
-        ensureTriplanarUVs(node.geometry, tileScale);
+        if (!node.geometry.attributes.uv) {
+          const isTree = n.startsWith('Tree_') || pn.startsWith('Tree_') || n.startsWith('OuterTree_') || pn.startsWith('OuterTree_') || n.startsWith('Blossom_') || pn.startsWith('Blossom_') || n.startsWith('Village_Hero_Tree') || pn.startsWith('Village_Hero_Tree');
+          const isRoof = (node.material.name || '').startsWith('Mat_Roof_');
+          const tileScale = isRoof ? 1.85 : (isTree ? 2.4 : 2.3);
+          ensureTriplanarUVs(node.geometry, tileScale);
+        }
         harmonizedGeos.add(node.geometry);
       }
 
+      const hasBakedAO = !!(node.geometry && node.geometry.attributes && node.geometry.attributes.color);
       const swapOne = (m) => {
         if (!m || !m.name) return m;
         // Strip Blender duplicate suffixes like ".001"
         const baseName = m.name.replace(/\.\d+$/, '');
         if (UNIFIED_MATS[baseName]) return UNIFIED_MATS[baseName];
+        if (hasBakedAO && !m.isShaderMaterial) {
+          m.vertexColors = bakedAoEnabled;
+          bakedAoMats.add(m);
+        }
         return m;
       };
       if (Array.isArray(node.material)) {
@@ -4342,7 +4378,7 @@
     const texLoader = new THREE.TextureLoader();
 
     gltfLoader.load(
-      './assets/miramagia_rpg_valley.glb',
+      './assets/miramagia_rpg_valley_v2.glb',
       (gltf) => {
         valleyRoot = gltf.scene;
         scene.add(valleyRoot);
@@ -4385,14 +4421,17 @@
               walkableSurfaces.push(node);
               node.castShadow = false;
               const texReady = !!(valleyGroundTex.image && valleyGroundTex.image.width > 0);
-              node.material = enhanceMaterialCinematic(new THREE.MeshStandardMaterial({
+              const terrainMat = enhanceMaterialCinematic(new THREE.MeshStandardMaterial({
                 color: texReady ? '#ffffff' : '#90ba4e',
                 map: texReady ? valleyGroundTex : null,
                 bumpMap: groundBumpTex,
                 bumpScale: 0.09,
                 roughness: 0.90,
                 metalness: 0.0,
+                vertexColors: bakedAoEnabled,
               }), false, true);
+              bakedAoMats.add(terrainMat);
+              node.material = terrainMat;
             } else if (isMainBridge || isFootBridge) {
               walkableSurfaces.push(node);
               bridgeMeshes.add(node);
@@ -5135,6 +5174,8 @@
       document.getElementById('fair-overlay').classList.add('hidden');
       document.getElementById('emma-overlay').classList.add('hidden');
       document.getElementById('quests-overlay').classList.add('hidden');
+      const techOv = document.getElementById('tech-overlay');
+      if (techOv) techOv.classList.add('hidden');
       pendingClearTile = null;
     }
 
@@ -6098,6 +6139,35 @@
         if (grassInstancedMesh) grassInstancedMesh.visible = true;
         if (livingMotesPoints) livingMotesPoints.visible = ultraQuality;
         if (waterfallSprayPoints) waterfallSprayPoints.visible = ultraQuality;
+      };
+    }
+
+    const techOverlay = document.getElementById('tech-overlay');
+    const btnTechNotes = document.getElementById('btn-tech-notes');
+    const btnCloseTech = document.getElementById('btn-close-tech');
+    const btnToggleAo = document.getElementById('btn-toggle-ao');
+    if (btnTechNotes && techOverlay) {
+      btnTechNotes.onclick = () => {
+        closeHudMenus();
+        closeAllModals();
+        techOverlay.classList.remove('hidden');
+      };
+    }
+    if (btnCloseTech && techOverlay) {
+      btnCloseTech.onclick = () => techOverlay.classList.add('hidden');
+    }
+    if (techOverlay) {
+      techOverlay.onclick = (e) => { if (e.target === techOverlay) techOverlay.classList.add('hidden'); };
+    }
+    if (btnToggleAo) {
+      btnToggleAo.onclick = () => {
+        bakedAoEnabled = !bakedAoEnabled;
+        for (const m of bakedAoMats) {
+          m.vertexColors = bakedAoEnabled;
+          m.needsUpdate = true;
+        }
+        btnToggleAo.textContent = bakedAoEnabled ? '☀️ Baked AO : ON' : '☀️ Baked AO : OFF';
+        btnToggleAo.classList.toggle('active', bakedAoEnabled);
       };
     }
 
