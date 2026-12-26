@@ -445,34 +445,34 @@
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.14;
+    renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     document.getElementById('wrap').appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#5cb4f5');
-    scene.fog = new THREE.Fog('#b8e2ff', 220, 520);
+    scene.background = new THREE.Color('#2a9df4');
+    scene.fog = new THREE.Fog('#7cc8ff', 320, 750);
 
     // Shared RallyBench-inspired atmosphere & foliage uniforms (updated live for Day/Dusk & animation)
     const CINE_UNIFORMS = {
       uTime:              { value: 0 },
-      uSunDir:            { value: new THREE.Vector3(-48, 72, 42).normalize() },
-      uSunColor:          { value: new THREE.Color('#fff0b8') },
-      uFogHeightBase:     { value: 1.8 },
-      uFogHeightFalloff:  { value: 0.18 },
-      uFogHeightStrength: { value: 0.10 },
-      uFogSunStrength:    { value: 0.72 },
+      uSunDir:            { value: new THREE.Vector3(-58, 58, 42).normalize() },
+      uSunColor:          { value: new THREE.Color('#ffe89e') },
+      uFogHeightBase:     { value: 1.5 },
+      uFogHeightFalloff:  { value: 0.25 },
+      uFogHeightStrength: { value: 0.0 },
+      uFogSunStrength:    { value: 0.65 },
     };
 
     // Procedural Alpine Sky Dome (replaces flat background color & generates real outdoor PMREM reflections)
     const skyUniforms = {
-      uTopColor:     { value: new THREE.Color('#0e5ec9') },
-      uMidColor:     { value: new THREE.Color('#48a6f0') },
-      uHorizonColor: { value: new THREE.Color('#bfe6ff') },
-      uGroundColor:  { value: new THREE.Color('#6ca878') },
+      uTopColor:     { value: new THREE.Color('#0055cc') },
+      uMidColor:     { value: new THREE.Color('#1e88e5') },
+      uHorizonColor: { value: new THREE.Color('#7cc8ff') },
+      uGroundColor:  { value: new THREE.Color('#5a9644') },
       uSunDir:       CINE_UNIFORMS.uSunDir,
-      uSunColor:     { value: new THREE.Color('#fff6d6') },
-      uSunGlow:      { value: 1.35 },
+      uSunColor:     { value: new THREE.Color('#fff5c0') },
+      uSunGlow:      { value: 1.45 },
     };
     const skyMat = new THREE.ShaderMaterial({
       uniforms: skyUniforms,
@@ -501,8 +501,8 @@
           float h = dir.y;
           vec3 col;
           if (h >= 0.0) {
-            float t1 = smoothstep(0.0, 0.24, h);
-            float t2 = smoothstep(0.18, 0.82, h);
+            float t1 = smoothstep(0.0, 0.14, h);
+            float t2 = smoothstep(0.10, 0.55, h);
             col = mix(uHorizonColor, uMidColor, t1);
             col = mix(col, uTopColor, t2);
           } else {
@@ -535,7 +535,7 @@
       scene.environment = currentEnvRT.texture;
     }
     rebuildSkyEnvironment();
-    scene.environmentIntensity = 0.72;
+    scene.environmentIntensity = 0.45;
 
     // Height Fog + Sun Aerial Scattering (+ optional Backlit Foliage & Wind Sway)
     function enhanceMaterialCinematic(mat, isFoliage = false) {
@@ -639,11 +639,11 @@
     controls.minDistance = 4.5;
     controls.maxDistance = 230;
 
-    const hemi = new THREE.HemisphereLight('#d8f0ff', '#4d7038', 0.92);
+    const hemi = new THREE.HemisphereLight('#c9eaff', '#4f7a2e', 0.78);
     scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight('#fff0c4', 3.25);
-    const sunOffset = new THREE.Vector3(-48, 72, 42);
+    const sun = new THREE.DirectionalLight('#ffe9a6', 2.95);
+    const sunOffset = new THREE.Vector3(-58, 58, 42);
     sun.position.copy(sunOffset);
     sun.target.position.set(0, 4, 0);
     scene.add(sun.target);
@@ -657,7 +657,7 @@
     sun.shadow.normalBias = 0.025;
     scene.add(sun);
 
-    const rim = new THREE.DirectionalLight('#7ecbff', 0.52);
+    const rim = new THREE.DirectionalLight('#64b5f6', 0.42);
     rim.position.set(52, 26, -48);
     scene.add(rim);
 
@@ -674,9 +674,9 @@
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.22, // strength (crisp sunny highlights, boosted at dusk)
-      0.45, // radius
-      0.92  // threshold (only bright sun speculars, lanterns, windows & magic glow)
+      0.14, // strength (crisp sunny glints without hazy bloom, boosted at dusk)
+      0.40, // radius
+      0.95  // threshold (only bright sun speculars, lanterns, windows & magic glow)
     );
     composer.addPass(bloomPass);
 
@@ -685,12 +685,13 @@
 
     const FilmLensShader = {
       uniforms: {
-        tDiffuse:   { value: null },
-        uTime:      CINE_UNIFORMS.uTime,
-        uVignette:  { value: 0.14 },
-        uWarmth:    { value: 0.048 },
-        uContrast:  { value: 1.06 },
-        uGrain:     { value: 0.008 },
+        tDiffuse:    { value: null },
+        uTime:       CINE_UNIFORMS.uTime,
+        uVignette:   { value: 0.08 },
+        uWarmth:     { value: 0.055 },
+        uContrast:   { value: 1.07 },
+        uSaturation: { value: 1.12 },
+        uGrain:      { value: 0.005 },
       },
       vertexShader: /* glsl */`
         varying vec2 vUv;
@@ -705,6 +706,7 @@
         uniform float uVignette;
         uniform float uWarmth;
         uniform float uContrast;
+        uniform float uSaturation;
         uniform float uGrain;
         varying vec2 vUv;
         float hash12(vec2 p) {
@@ -716,21 +718,21 @@
           vec2 centered = vUv - 0.5;
           float r2 = dot(centered, centered);
           // Subtle optical edge chromatic micro-fringing
-          vec2 caOffset = centered * r2 * 0.0045;
+          vec2 caOffset = centered * r2 * 0.003;
           float r = texture2D(tDiffuse, vUv + caOffset).r;
           float g = texture2D(tDiffuse, vUv).g;
           float b = texture2D(tDiffuse, vUv - caOffset).b;
           vec3 col = vec3(r, g, b);
 
-          // Gentle filmic S-curve contrast & shadow/highlight color split
+          // Crisp sunny contrast, vibrancy & golden highlight warmth
           col = clamp((col - 0.5) * uContrast + 0.5, 0.0, 1.0);
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          col += vec3(uWarmth, uWarmth * 0.45, -uWarmth * 0.55) * smoothstep(0.35, 0.95, luma);
-          col += vec3(-0.012, 0.004, 0.022) * (1.0 - smoothstep(0.0, 0.45, luma));
+          col = mix(vec3(luma), col, uSaturation);
+          col += vec3(uWarmth, uWarmth * 0.52, -uWarmth * 0.48) * smoothstep(0.32, 0.95, luma);
 
-          // Soft camera lens vignette
+          // Very soft camera lens vignette
           float vig = 1.0 - r2 * uVignette * 2.2;
-          col *= clamp(vig, 0.65, 1.0);
+          col *= clamp(vig, 0.78, 1.0);
 
           // Ultra-fine film grain (eliminates sky gradient banding)
           float grain = (hash12(gl_FragCoord.xy + fract(uTime * 17.3) * 100.0) - 0.5) * uGrain;
@@ -2374,6 +2376,7 @@
     // 5C. DREAMY DRIFTING 3D SEA OF CLOUDS ("MER DE NUAGES") AROUND THE UNIFIED 176x136m BLENDER FOREST!
     // =========================================================================
     let cloudSeaGroup = null;
+    let cloudPuffsGroup = null;
     let cloudSeaMatTop = null;
     let cloudSeaMatLow = null;
     let cloudFloorMat = null;
@@ -2382,14 +2385,18 @@
       cloudSeaGroup = new THREE.Group();
       scene.add(cloudSeaGroup);
 
-      // 1. Soft infinite horizon floor sitting below the edge cloud puffs (zero void anywhere!)
-      cloudFloorMat = new THREE.MeshBasicMaterial({ color: '#bfe4ff' });
+      // 1. Soft infinite sunlit alpine horizon floor sitting below the terrain edges (zero void, zero clouds in sunny weather!)
+      cloudFloorMat = new THREE.MeshBasicMaterial({ color: '#5a9644' });
       const cloudFloor = new THREE.Mesh(new THREE.PlaneGeometry(760, 760), cloudFloorMat);
       cloudFloor.rotation.x = -Math.PI / 2;
       cloudFloor.position.set(0, 1.2, 0);
       cloudSeaGroup.add(cloudFloor);
 
-      // 2. Fluffy Volumetric 3D Cloud Puffs hugging the exact outer edge of our 176x136m Blender terrain!
+      // 2. Volumetric 3D Cloud Puffs (hidden in clear sunny Day mode; optionally shown at Dusk)
+      cloudPuffsGroup = new THREE.Group();
+      cloudPuffsGroup.visible = false;
+      cloudSeaGroup.add(cloudPuffsGroup);
+
       cloudSeaMatTop = new THREE.MeshStandardMaterial({
         color: '#ffffff', emissive: '#fff8e7', emissiveIntensity: 0.28, roughness: 0.92, metalness: 0.0
       });
@@ -2439,10 +2446,6 @@
         addCloudCluster(x, 6.8 + rand() * 3.5, -65 - rand() * 18, 9.0 + rand() * 5.0, false);
         addCloudCluster(x, 4.8 + rand() * 2.5, -92 - rand() * 32, 12.5 + rand() * 6.5, true);
       }
-      // 3 light fair-weather wisps high behind the distant Dolomites ridge
-      for (let i = 0; i < 3; i++) {
-        addCloudCluster(-70 + i * 70 + (rand() - 0.5) * 12, 30 + rand() * 6, -84 - rand() * 18, 4.2 + rand() * 1.8, false);
-      }
 
       const puffGeo = new THREE.IcosahedronGeometry(1.0, 2);
       const dummy = new THREE.Object3D();
@@ -2458,7 +2461,7 @@
         });
         im.castShadow = false;
         im.receiveShadow = false;
-        cloudSeaGroup.add(im);
+        cloudPuffsGroup.add(im);
         return im;
       }
 
@@ -5361,40 +5364,42 @@
         bloomPass.strength = 0.46; bloomPass.radius = 0.52; bloomPass.threshold = 0.78;
         filmLensPass.uniforms.uWarmth.value = 0.055;
         filmLensPass.uniforms.uVignette.value = 0.30;
+        filmLensPass.uniforms.uSaturation.value = 1.04;
         scene.environmentIntensity = 0.52;
         rebuildSkyEnvironment();
+        if (cloudPuffsGroup) cloudPuffsGroup.visible = true;
         if (cloudSeaMatTop) { cloudSeaMatTop.color.set('#f4b6a4'); cloudSeaMatTop.emissive.set('#6b3b6e'); }
         if (cloudSeaMatLow) { cloudSeaMatLow.color.set('#8f6999'); cloudSeaMatLow.emissive.set('#3b2754'); }
         if (cloudFloorMat)  { cloudFloorMat.color.set('#4c3d68'); }
       } else {
-        scene.background.set('#5cb4f5'); scene.fog.color.set('#b8e2ff');
-        scene.fog.near = 220; scene.fog.far = 520;
-        renderer.toneMappingExposure = 1.14;
-        sunOffset.set(-48, 72, 42);
-        sun.color.set('#fff0c4'); sun.intensity = 3.25;
-        hemi.color.set('#d8f0ff'); hemi.groundColor.set('#4d7038'); hemi.intensity = 0.92;
-        rim.color.set('#7ecbff'); rim.intensity = 0.52;
-        skyUniforms.uTopColor.value.set('#0e5ec9');
-        skyUniforms.uMidColor.value.set('#48a6f0');
-        skyUniforms.uHorizonColor.value.set('#bfe6ff');
-        skyUniforms.uGroundColor.value.set('#6ca878');
-        skyUniforms.uSunColor.value.set('#fff6d6');
-        skyUniforms.uSunGlow.value = 1.35;
+        scene.background.set('#2a9df4'); scene.fog.color.set('#7cc8ff');
+        scene.fog.near = 320; scene.fog.far = 750;
+        renderer.toneMappingExposure = 1.05;
+        sunOffset.set(-58, 58, 42);
+        sun.color.set('#ffe9a6'); sun.intensity = 2.95;
+        hemi.color.set('#c9eaff'); hemi.groundColor.set('#4f7a2e'); hemi.intensity = 0.78;
+        rim.color.set('#64b5f6'); rim.intensity = 0.42;
+        skyUniforms.uTopColor.value.set('#0055cc');
+        skyUniforms.uMidColor.value.set('#1e88e5');
+        skyUniforms.uHorizonColor.value.set('#7cc8ff');
+        skyUniforms.uGroundColor.value.set('#5a9644');
+        skyUniforms.uSunColor.value.set('#fff5c0');
+        skyUniforms.uSunGlow.value = 1.45;
         CINE_UNIFORMS.uSunDir.value.copy(sunOffset).normalize();
-        CINE_UNIFORMS.uSunColor.value.set('#fff0b8');
-        CINE_UNIFORMS.uFogHeightBase.value = 1.8;
-        CINE_UNIFORMS.uFogHeightFalloff.value = 0.18;
-        CINE_UNIFORMS.uFogHeightStrength.value = 0.10;
-        CINE_UNIFORMS.uFogSunStrength.value = 0.72;
+        CINE_UNIFORMS.uSunColor.value.set('#ffe89e');
+        CINE_UNIFORMS.uFogHeightBase.value = 1.5;
+        CINE_UNIFORMS.uFogHeightFalloff.value = 0.25;
+        CINE_UNIFORMS.uFogHeightStrength.value = 0.0;
+        CINE_UNIFORMS.uFogSunStrength.value = 0.65;
         if (UNIFIED_MATS.Mat_Win_Glow) UNIFIED_MATS.Mat_Win_Glow.emissiveIntensity = 0.55;
-        bloomPass.strength = 0.22; bloomPass.radius = 0.45; bloomPass.threshold = 0.92;
-        filmLensPass.uniforms.uWarmth.value = 0.048;
-        filmLensPass.uniforms.uVignette.value = 0.14;
-        scene.environmentIntensity = 0.72;
+        bloomPass.strength = 0.14; bloomPass.radius = 0.40; bloomPass.threshold = 0.95;
+        filmLensPass.uniforms.uWarmth.value = 0.055;
+        filmLensPass.uniforms.uVignette.value = 0.08;
+        filmLensPass.uniforms.uSaturation.value = 1.12;
+        scene.environmentIntensity = 0.45;
         rebuildSkyEnvironment();
-        if (cloudSeaMatTop) { cloudSeaMatTop.color.set('#ffffff'); cloudSeaMatTop.emissive.set('#fff8e7'); }
-        if (cloudSeaMatLow) { cloudSeaMatLow.color.set('#edf6ff'); cloudSeaMatLow.emissive.set('#dbeafe'); }
-        if (cloudFloorMat)  { cloudFloorMat.color.set('#bfe4ff'); }
+        if (cloudPuffsGroup) cloudPuffsGroup.visible = false;
+        if (cloudFloorMat)  { cloudFloorMat.color.set('#5a9644'); }
       }
     };
 
