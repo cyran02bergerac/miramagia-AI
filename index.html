@@ -3590,6 +3590,63 @@
         bodyPivot, leftLeg, rightLeg, leftArm, rightArm, capePivot, orb,
         mats: { matRobe, matCape, matHat, matHair, matOrb, staffLight }
       };
+
+      // Upgrade with Blender 4.0 sculpted Zelda/Ghibli 3D Mage (keeps 100% live Emma outfit & animations!)
+      const mageLoader = new GLTFLoader();
+      mageLoader.load('./assets/miramagia_mage.glb', (gltf) => {
+        const model = gltf.scene;
+        const bPivot = model.getObjectByName('BodyPivot');
+        const lLeg   = model.getObjectByName('LeftLeg');
+        const rLeg   = model.getObjectByName('RightLeg');
+        const lArm   = model.getObjectByName('LeftArm');
+        const rArm   = model.getObjectByName('RightArm');
+        const cPivot = model.getObjectByName('CapePivot');
+        const sOrb   = model.getObjectByName('StaffOrb');
+        const sStaff = model.getObjectByName('MageStaff');
+        if (!bPivot || !lLeg || !rLeg || !lArm || !rArm || !cPivot || !sOrb) return;
+
+        // Bind Emma's live-customizable materials + Zelda Switch 2 cinematic rim-lighting
+        enhanceMaterialCinematic(matRobe, false);
+        enhanceMaterialCinematic(matCape, false);
+        enhanceMaterialCinematic(matHat, false);
+        enhanceMaterialCinematic(matHair, false);
+        const enhancedExtras = new Set();
+
+        model.traverse((ch) => {
+          if (!ch.isMesh) return;
+          ch.castShadow = true;
+          ch.receiveShadow = true;
+          const mName = ch.material && ch.material.name ? ch.material.name : '';
+          if (mName === 'Mat_Robe')      ch.material = matRobe;
+          else if (mName === 'Mat_Cape') ch.material = matCape;
+          else if (mName === 'Mat_Hat')  ch.material = matHat;
+          else if (mName === 'Mat_Hair') ch.material = matHair;
+          else if (mName === 'Mat_Orb')  ch.material = matOrb;
+          else if (ch.material && !enhancedExtras.has(ch.material)) {
+            enhancedExtras.add(ch.material);
+            enhanceMaterialCinematic(ch.material, false);
+          }
+        });
+
+        // Move dynamic mana staff point light onto the sculpted staff crook
+        if (sStaff) {
+          staffLight.position.set(0, 1.06, 0);
+          sStaff.add(staffLight);
+        }
+
+        // Swap fallback primitive body for the sculpted Blender 4.0 mage
+        root.remove(bodyPivot);
+        root.add(model);
+        root.userData.bodyPivot = bPivot;
+        root.userData.leftLeg   = lLeg;
+        root.userData.rightLeg  = rLeg;
+        root.userData.leftArm   = lArm;
+        root.userData.rightArm  = rArm;
+        root.userData.capePivot = cPivot;
+        root.userData.orb       = sOrb;
+        if (typeof applyMageOutfit === 'function') applyMageOutfit();
+      });
+
       return shadows(root);
     }
 
