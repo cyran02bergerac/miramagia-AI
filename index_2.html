@@ -437,16 +437,18 @@
       </div>
       <div style="font-size:12.5px;color:#e2e8f0;line-height:1.55;display:flex;flex-direction:column;gap:9px;">
         <div style="background:rgba(251,191,36,0.10);border:1px solid rgba(253,230,138,0.34);border-radius:10px;padding:9px 12px;">
-          <b style="color:#fde68a;">1. Architecture 3D Détaillée (Bevels, Fenêtres, Cheminées)</b><br/>
-          Toutes les maisons du Village, boutiques de la Ville et granges reçoivent des <b>socles en pierre chanfreinés</b>, <b>poteaux d'angle biseautés à 45°</b>, <b>poutres de corniche</b>, <b>fenêtres à cadres blancs + volets peints + jardinières fleuries</b>, <b>cheminées en brique avec fumée animée</b> et <b>lanternes en fer forgé</b>.
+          <b style="color:#fde68a;">1. Meshes Refaits dans Blender 4.0 (Zéro Primitives!)</b><br/>
+          • <b>Sapins, Mélèzes &amp; Cerisiers</b> : troncs courbés à racines évasées + branches feuillues sculptées + <b>Data Transfer de normales sphériques</b> (rendu Zelda / Ghibli).<br/>
+          • <b>88 Rochers de Falaises &amp; Berges Ciselés</b> : displacement multi-couches + facettes rabotées + Decimate stylisé posés par raycast le long de la rivière et des falaises.<br/>
+          • <b>Architecture Pro</b> : vrais <b>Bevels géométriques + Weighted Normals</b> dans Blender + socles en pierre, poteaux biseautés, fenêtres à volets/jardinières, cheminées animées et lanternes.
         </div>
         <div style="background:rgba(167,243,208,0.09);border:1px solid rgba(110,231,183,0.30);border-radius:10px;padding:9px 12px;">
           <b style="color:#a7f3d0;">2. True Normal Maps (Sobel) + Roughness Maps + Falaises</b><br/>
-          Génération de vraies <b>Normal Maps RVB</b> et <b>Roughness Maps</b> sur les toits en bardeaux, murs en pierre, bois, chaume, feuillage et sol, plus un shader de <b>falaises rocheuses ciselées</b> automatique sur les pentes raides.
+          Génération de vraies <b>Normal Maps RVB</b> et <b>Roughness Maps</b> sur les toits, pierres, bois, chaume, feuillage et sol, plus un shader de <b>falaises rocheuses ciselées</b> sur les pentes raides.
         </div>
         <div style="background:rgba(56,189,248,0.10);border:1px solid rgba(125,211,252,0.32);border-radius:10px;padding:9px 12px;">
           <b style="color:#93c5fd;">3. Baked Vertex AO (<code>COLOR_0</code>) &amp; UVs (<code>TEXCOORD_0</code>)</b><br/>
-          <b>373 / 373 primitives</b> de <code>miramagia_rpg_valley_v2.glb</code> disposent d'UVs dépliés et d'une occlusion ambiante pré-calculée (raytracing BVH 20 rayons + contact sol + crevasses).
+          <b>376 / 376 primitives</b> de <code>miramagia_rpg_valley_v2.glb</code> disposent d'UVs dépliés et d'une occlusion ambiante pré-calculée (raytracing BVH 20 rayons + contact sol + crevasses).
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:8px 12px;">
           <span style="font-size:12px;color:#cbd5e1;">Compare en direct l'effet du Baked Vertex AO :</span>
