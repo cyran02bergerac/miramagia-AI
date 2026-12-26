@@ -428,23 +428,27 @@
     </div>
   </div>
 
-  <!-- NOTES TECHNIQUES : BAKED VERTEX AO (COLOR_0) & UNWRAPPED UVs (TEXCOORD_0) -->
+  <!-- NOTES TECHNIQUES : NORMAL MAPS, ARCHITECTURE, BAKED AO & UVs -->
   <div class="shop-overlay hidden" id="tech-overlay">
-    <div class="shop-modal" style="width:560px;">
+    <div class="shop-modal" style="width:580px;">
       <div class="shop-head">
-        <h2>🎨 Notes Techniques — AO &amp; UVs</h2>
+        <h2>🎨 Notes Techniques — Architecture &amp; Shaders</h2>
         <button class="btn" id="btn-close-tech">Fermer ✕</button>
       </div>
-      <div style="font-size:13px;color:#e2e8f0;line-height:1.6;display:flex;flex-direction:column;gap:10px;">
-        <div style="background:rgba(56,189,248,0.10);border:1px solid rgba(125,211,252,0.32);border-radius:10px;padding:10px 12px;">
-          <b style="color:#fde68a;">1. Baked Ambient Occlusion en Vertex Colors (<code>COLOR_0</code>)</b><br/>
-          Tous les <b>373 primitives / 82 meshes</b> de <code>miramagia_rpg_valley_v2.glb</code> contiennent désormais une occlusion ambiante pré-calculée (raytracing hémisphérique BVH 20 rayons par sommet + assombrissement sous les toits, crevasses des falaises et contact au sol), avec une teinte bleu-ardoise douce dans les zones ombragées.
+      <div style="font-size:12.5px;color:#e2e8f0;line-height:1.55;display:flex;flex-direction:column;gap:9px;">
+        <div style="background:rgba(251,191,36,0.10);border:1px solid rgba(253,230,138,0.34);border-radius:10px;padding:9px 12px;">
+          <b style="color:#fde68a;">1. Architecture 3D Détaillée (Bevels, Fenêtres, Cheminées)</b><br/>
+          Toutes les maisons du Village, boutiques de la Ville et granges reçoivent des <b>socles en pierre chanfreinés</b>, <b>poteaux d'angle biseautés à 45°</b>, <b>poutres de corniche</b>, <b>fenêtres à cadres blancs + volets peints + jardinières fleuries</b>, <b>cheminées en brique avec fumée animée</b> et <b>lanternes en fer forgé</b>.
         </div>
-        <div style="background:rgba(167,243,208,0.09);border:1px solid rgba(110,231,183,0.30);border-radius:10px;padding:10px 12px;">
-          <b style="color:#a7f3d0;">2. UVs Dépliés Pré-Calculés (<code>TEXCOORD_0</code>)</b><br/>
-          Les <b>365 primitives</b> qui n'avaient aucun UV dans le GLB d'origine disposent maintenant d'UVs triplanaires alignés sur les normales directement intégrés dans le fichier (<b>373 / 373</b>), tout en préservant les UVs haute définition de <code>Valley_Terrain</code>.
+        <div style="background:rgba(167,243,208,0.09);border:1px solid rgba(110,231,183,0.30);border-radius:10px;padding:9px 12px;">
+          <b style="color:#a7f3d0;">2. True Normal Maps (Sobel) + Roughness Maps + Falaises</b><br/>
+          Génération de vraies <b>Normal Maps RVB</b> et <b>Roughness Maps</b> sur les toits en bardeaux, murs en pierre, bois, chaume, feuillage et sol, plus un shader de <b>falaises rocheuses ciselées</b> automatique sur les pentes raides.
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:9px 12px;">
+        <div style="background:rgba(56,189,248,0.10);border:1px solid rgba(125,211,252,0.32);border-radius:10px;padding:9px 12px;">
+          <b style="color:#93c5fd;">3. Baked Vertex AO (<code>COLOR_0</code>) &amp; UVs (<code>TEXCOORD_0</code>)</b><br/>
+          <b>373 / 373 primitives</b> de <code>miramagia_rpg_valley_v2.glb</code> disposent d'UVs dépliés et d'une occlusion ambiante pré-calculée (raytracing BVH 20 rayons + contact sol + crevasses).
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:8px 12px;">
           <span style="font-size:12px;color:#cbd5e1;">Compare en direct l'effet du Baked Vertex AO :</span>
           <button class="btn active" id="btn-toggle-ao">☀️ Baked AO : ON</button>
         </div>
@@ -677,11 +681,20 @@
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <color_fragment>',
             `#include <color_fragment>
-            // Close-up procedural painted grass/earth micro-detail (crisp when zoomed in!)
+            // 1. Close-up procedural painted grass/earth micro-detail (crisp when zoomed in!)
             float microD1 = sin(vCineWorldPos.x * 3.7 + cos(vCineWorldPos.z * 3.3)) * cos(vCineWorldPos.z * 4.1 - sin(vCineWorldPos.x * 2.9));
             float microD2 = sin(vCineWorldPos.x * 11.5 - vCineWorldPos.z * 9.7) * 0.5;
             float microFade = 1.0 - smoothstep(22.0, 78.0, length(vCineWorldPos - cameraPosition));
-            diffuseColor.rgb *= (1.0 + (microD1 * 0.045 + microD2 * 0.025) * microFade);`
+            diffuseColor.rgb *= (1.0 + (microD1 * 0.045 + microD2 * 0.025) * microFade);
+            // 2. Slope-Based Chiseled Rock Cliffs (sculpted strata & crevices like the reference!)
+            float cliffSlope = smoothstep(0.82, 0.52, normalize(vCineWorldNormal).y);
+            if (cliffSlope > 0.01) {
+              float strata = sin(vCineWorldPos.y * 2.6 + sin(vCineWorldPos.x * 0.65 + vCineWorldPos.z * 0.55) * 1.4);
+              float crack = smoothstep(0.55, 0.95, abs(sin(vCineWorldPos.x * 1.9 - vCineWorldPos.z * 1.7 + strata * 0.6)));
+              vec3 warmRock = mix(vec3(0.36, 0.34, 0.32), vec3(0.56, 0.50, 0.42), strata * 0.5 + 0.5);
+              warmRock *= mix(0.68, 1.08, crack);
+              diffuseColor.rgb = mix(diffuseColor.rgb, warmRock, cliffSlope * 0.68);
+            }`
           );
         }
 
@@ -864,6 +877,53 @@
       return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
     }
 
+    // True Tangent-Space Sobel Normal Map + Roughness Map generator from any height canvas!
+    function heightCanvasToNormalAndRoughness(hCanvas, strength = 2.6, minRough = 0.58, maxRough = 0.94, repeatWrap = true) {
+      const w = hCanvas.width, h = hCanvas.height;
+      const src = hCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+      const nCan = document.createElement('canvas'); nCan.width = w; nCan.height = h;
+      const rCan = document.createElement('canvas'); rCan.width = w; rCan.height = h;
+      const nCtx = nCan.getContext('2d'), rCtx = rCan.getContext('2d');
+      const nImg = nCtx.createImageData(w, h), rImg = rCtx.createImageData(w, h);
+      const nd = nImg.data, rd = rImg.data;
+      const sample = (x, y) => {
+        const sx = (x + w) % w, sy = (y + h) % h;
+        return src[(sy * w + sx) * 4] / 255;
+      };
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const tl = sample(x - 1, y - 1), t = sample(x, y - 1), tr = sample(x + 1, y - 1);
+          const l  = sample(x - 1, y),     c = sample(x, y),     r  = sample(x + 1, y);
+          const bl = sample(x - 1, y + 1), b = sample(x, y + 1), br = sample(x + 1, y + 1);
+          const dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
+          const dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
+          let nx = -dx * strength, ny = -dy * strength, nz = 1.0;
+          const invLen = 1.0 / Math.hypot(nx, ny, nz);
+          nx *= invLen; ny *= invLen; nz *= invLen;
+          const idx = (y * w + x) * 4;
+          nd[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+          nd[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+          nd[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+          nd[idx + 3] = 255;
+          // Recessed mortar/crevices are matte (maxRough); raised faces catch subtle sunlight (minRough)
+          const rv = Math.round((maxRough - c * (maxRough - minRough)) * 255);
+          rd[idx] = rd[idx + 1] = rd[idx + 2] = rv;
+          rd[idx + 3] = 255;
+        }
+      }
+      nCtx.putImageData(nImg, 0, 0);
+      rCtx.putImageData(rImg, 0, 0);
+      const normalMap = new THREE.CanvasTexture(nCan);
+      const roughnessMap = new THREE.CanvasTexture(rCan);
+      if (repeatWrap) {
+        normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping;
+        roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+      }
+      normalMap.anisotropy = MAX_ANISO;
+      roughnessMap.anisotropy = MAX_ANISO;
+      return { normalMap, roughnessMap };
+    }
+
     function makePaintedWoodMat(hue = 22, sat = 62, light = 42, seed = 11, roughness = 0.78) {
       const w = 256, h = 512;
       const cCol = document.createElement('canvas'), cBmp = document.createElement('canvas');
@@ -879,18 +939,19 @@
         const x = rand() * w, fw = 1.5 + rand() * 5;
         ctx.fillStyle = rand() > 0.45 ? '#4e1d08' : '#e69454';
         ctx.globalAlpha = 0.09 + rand() * 0.14; ctx.fillRect(x, 0, fw, h);
-        btx.fillStyle = rand() > 0.5 ? '#555' : '#aaa';
-        btx.globalAlpha = 0.22; btx.fillRect(x, 0, fw, h);
+        btx.fillStyle = rand() > 0.5 ? '#444' : '#bbb';
+        btx.globalAlpha = 0.34; btx.fillRect(x, 0, fw, h);
       }
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1; btx.globalAlpha = 1;
       const hg = ctx.createLinearGradient(0, 0, w, 0);
       hg.addColorStop(0, 'rgba(34,11,3,0.45)'); hg.addColorStop(0.1, 'rgba(255,202,136,0.16)');
       hg.addColorStop(0.5, 'rgba(255,255,255,0)'); hg.addColorStop(0.9, 'rgba(255,202,136,0.14)');
       hg.addColorStop(1, 'rgba(34,11,3,0.45)');
       ctx.fillStyle = hg; ctx.fillRect(0, 0, w, h);
       const map = new THREE.CanvasTexture(cCol); map.colorSpace = THREE.SRGBColorSpace;
-      const bumpMap = new THREE.CanvasTexture(cBmp);
-      return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.022, roughness, metalness: 0.02 });
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = MAX_ANISO;
+      const { normalMap, roughnessMap } = heightCanvasToNormalAndRoughness(cBmp, 2.4, Math.max(0.45, roughness - 0.18), Math.min(0.96, roughness + 0.14), true);
+      return new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.15, 1.15), roughnessMap, roughness: 1.0, metalness: 0.02 });
     }
 
     function makeIronMat() {
@@ -900,7 +961,7 @@
       g.addColorStop(0, '#aac6db'); g.addColorStop(0.5, '#5e7e94'); g.addColorStop(1, '#2a3c4a');
       ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 64);
       const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
-      return new THREE.MeshStandardMaterial({ map, roughness: 0.42, metalness: 0.52 });
+      return new THREE.MeshStandardMaterial({ map, roughness: 0.36, metalness: 0.62 });
     }
 
     function makeThatchMat() {
@@ -921,9 +982,10 @@
         btx.fillRect(-fw / 2, -len / 2, fw, len); btx.restore();
       }
       const map = new THREE.CanvasTexture(cCol); map.colorSpace = THREE.SRGBColorSpace;
-      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1.4, 1.4);
-      const bumpMap = new THREE.CanvasTexture(cBmp); bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping; bumpMap.repeat.set(1.4, 1.4);
-      return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.08, roughness: 0.96 });
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(1.4, 1.4); map.anisotropy = MAX_ANISO;
+      const { normalMap, roughnessMap } = heightCanvasToNormalAndRoughness(cBmp, 2.8, 0.78, 0.98, true);
+      normalMap.repeat.set(1.4, 1.4); roughnessMap.repeat.set(1.4, 1.4);
+      return new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.4, 1.4), roughnessMap, roughness: 1.0 });
     }
 
     function makeStrawFringeMat() {
@@ -954,14 +1016,15 @@
       ctx.fillStyle = g; ctx.fillRect(0, 0, s, s); btx.fillStyle = '#808080'; btx.fillRect(0, 0, s, s);
       for (let i = 0; i < 280; i++) {
         const x = rand() * s, y = rand() * s, r = 3 + rand() * 14;
-        ctx.fillStyle = rand() > 0.5 ? topHex : botHex; ctx.globalAlpha = 0.14;
+        ctx.fillStyle = rand() > 0.5 ? topHex : botHex; ctx.globalAlpha = 0.16;
         ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        btx.fillStyle = rand() > 0.5 ? '#aaa' : '#555'; btx.globalAlpha = 0.16;
+        btx.fillStyle = rand() > 0.5 ? '#c4c4c4' : '#3a3a3a'; btx.globalAlpha = 0.24;
         btx.beginPath(); btx.arc(x, y, r, 0, Math.PI * 2); btx.fill();
       }
       const map = new THREE.CanvasTexture(cCol); map.colorSpace = THREE.SRGBColorSpace;
-      const bumpMap = new THREE.CanvasTexture(cBmp);
-      return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.032, roughness: 0.88 });
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = MAX_ANISO;
+      const { normalMap, roughnessMap } = heightCanvasToNormalAndRoughness(cBmp, 2.8, 0.68, 0.96, true);
+      return new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.35, 1.35), roughnessMap, roughness: 1.0 });
     }
 
 
@@ -3281,14 +3344,13 @@
       const ctx = c.getContext('2d'), rand = seededRand(909);
       ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, s, s);
       for (let i = 0; i < 4200; i++) {
-        const v = Math.floor(85 + rand() * 90);
+        const v = Math.floor(72 + rand() * 112);
         ctx.fillStyle = `rgb(${v},${v},${v})`;
         ctx.fillRect(rand() * s, rand() * s, 2 + rand() * 3, 2 + rand() * 3);
       }
-      const t = new THREE.CanvasTexture(c);
-      t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(36, 28);
-      return t;
+      const { normalMap } = heightCanvasToNormalAndRoughness(c, 2.2, 0.85, 0.96, true);
+      normalMap.repeat.set(36, 28);
+      return normalMap;
     }
 
     // =========================================================================
@@ -3345,9 +3407,9 @@
       }
       ctx.globalAlpha = 1; btx.globalAlpha = 1;
       const map = new THREE.CanvasTexture(cCol); map.colorSpace = THREE.SRGBColorSpace;
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      const bumpMap = new THREE.CanvasTexture(cBmp); bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-      return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.055, roughness: 0.82, metalness: 0.02 });
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = MAX_ANISO;
+      const { normalMap, roughnessMap } = heightCanvasToNormalAndRoughness(cBmp, 3.2, 0.52, 0.90, true);
+      return new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.45, 1.45), roughnessMap, roughness: 1.0, metalness: 0.04 });
     }
 
     function makePaintedMasonryMat(seed = 610) {
@@ -3368,7 +3430,7 @@
           ctx.fillRect(x + 2, r * rh + 2, bw - 3, 4);
           ctx.fillStyle = 'rgba(60,50,38,0.16)';
           ctx.fillRect(x + 2, (r + 1) * rh - 4, bw - 3, 3);
-          btx.fillStyle = '#c4c4c4';
+          btx.fillStyle = '#d4d4d4';
           btx.fillRect(x + 2, r * rh + 2, bw - 3, rh - 3);
           x += bw;
         }
@@ -3379,9 +3441,9 @@
         ctx.fillRect(rand() * s, rand() * s, 3, 3);
       }
       const map = new THREE.CanvasTexture(cCol); map.colorSpace = THREE.SRGBColorSpace;
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      const bumpMap = new THREE.CanvasTexture(cBmp); bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-      return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.06, roughness: 0.88, metalness: 0.0 });
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = MAX_ANISO;
+      const { normalMap, roughnessMap } = heightCanvasToNormalAndRoughness(cBmp, 3.6, 0.64, 0.96, true);
+      return new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.55, 1.55), roughnessMap, roughness: 1.0, metalness: 0.0 });
     }
 
     function makePaintedFoliageMat(baseHex, hiHex, darkHex, seed = 720) {
@@ -3398,14 +3460,14 @@
         ctx.globalAlpha = 0.24 + rand() * 0.28;
         ctx.beginPath(); ctx.ellipse(x, y, rx, ry, (rand() - 0.5) * 0.9, 0, Math.PI * 2); ctx.fill();
         btx.fillStyle = rand() > 0.45 ? '#c6c6c6' : '#3a3a3a';
-        btx.globalAlpha = 0.32;
+        btx.globalAlpha = 0.36;
         btx.beginPath(); btx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); btx.fill();
       }
       ctx.globalAlpha = 1; btx.globalAlpha = 1;
       const map = new THREE.CanvasTexture(cCol); map.colorSpace = THREE.SRGBColorSpace;
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      const bumpMap = new THREE.CanvasTexture(cBmp); bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
-      return new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.045, roughness: 0.86, metalness: 0.0 });
+      map.wrapS = map.wrapT = THREE.RepeatWrapping; map.anisotropy = MAX_ANISO;
+      const { normalMap, roughnessMap } = heightCanvasToNormalAndRoughness(cBmp, 2.2, 0.72, 0.94, true);
+      return new THREE.MeshStandardMaterial({ map, normalMap, normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap, roughness: 1.0, metalness: 0.0 });
     }
 
     function makeMullionWindowMat() {
@@ -3505,6 +3567,252 @@
         node.material = node.material.map(swapOne);
       } else {
         node.material = swapOne(node.material);
+      }
+    }
+
+    // =========================================================================
+    // 5A-TER. ARCHITECTURAL CRAFT UPGRADE (Beveled Stone Plinths, Corner Quoins,
+    //         White-Trimmed Windows + Shutters + Flower Boxes, Eave Beams,
+    //         Stone Chimneys + Rising Hearth Smoke & Wrought-Iron Lanterns!)
+    // =========================================================================
+    const archSmokePuffs = [];
+    const archLanternMats = [];
+
+    function dressValleyArchitecture(root) {
+      if (!root) return;
+      const whiteTrimMat = enhanceMaterialCinematic(new THREE.MeshStandardMaterial({
+        color: '#f8f5ec', roughness: 0.62, metalness: 0.02
+      }), false);
+      const darkTimberMat = UNIFIED_MATS.Mat_Timber || enhanceMaterialCinematic(new THREE.MeshStandardMaterial({
+        color: '#5b3c24', roughness: 0.80
+      }), false);
+      const stonePlinthMat = UNIFIED_MATS.Mat_Stone_Dark || enhanceMaterialCinematic(new THREE.MeshStandardMaterial({
+        color: '#6b727a', roughness: 0.88
+      }), false);
+      const brickChimneyMat = enhanceMaterialCinematic(new THREE.MeshStandardMaterial({
+        color: '#a34a39', roughness: 0.84, metalness: 0.02
+      }), false);
+      const winGlassMat = enhanceMaterialCinematic(new THREE.MeshStandardMaterial({
+        color: '#fff2be', emissive: '#f5b041', emissiveIntensity: 0.48, roughness: 0.18, metalness: 0.15
+      }), false);
+      const lanternGlowMat = new THREE.MeshStandardMaterial({
+        color: '#fff7cc', emissive: '#ffbf3f', emissiveIntensity: 1.35, roughness: 0.2
+      });
+      archLanternMats.push(lanternGlowMat);
+      const ironMat = new THREE.MeshStandardMaterial({ color: '#27313b', roughness: 0.45, metalness: 0.68 });
+      const shutterMats = [
+        enhanceMaterialCinematic(new THREE.MeshStandardMaterial({ color: '#4c86a3', roughness: 0.72 }), false), // coastal slate blue
+        enhanceMaterialCinematic(new THREE.MeshStandardMaterial({ color: '#b53b31', roughness: 0.72 }), false), // Nordic barn red
+        enhanceMaterialCinematic(new THREE.MeshStandardMaterial({ color: '#53825c', roughness: 0.74 }), false), // alpine sage green
+        enhanceMaterialCinematic(new THREE.MeshStandardMaterial({ color: '#394654', roughness: 0.72 }), false), // charcoal slate
+      ];
+      const flowerBoxColors = ['#e8583c', '#f2b238', '#f472b6', '#ffffff'];
+      const smokeMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.34, depthWrite: false });
+      const smokeGeo = new THREE.IcosahedronGeometry(0.24, 1);
+
+      // Shared reusable architectural detail geometries
+      const winFrameGeo = new THREE.BoxGeometry(0.82, 0.92, 0.11);
+      const winPaneGeo  = new THREE.BoxGeometry(0.64, 0.74, 0.13);
+      const mullionVGeo = new THREE.BoxGeometry(0.06, 0.76, 0.15);
+      const mullionHGeo = new THREE.BoxGeometry(0.66, 0.06, 0.15);
+      const sillGeo     = new THREE.BoxGeometry(0.96, 0.10, 0.22);
+      const shutterGeo  = new THREE.BoxGeometry(0.28, 0.86, 0.07);
+      const boxGeo      = new THREE.BoxGeometry(0.76, 0.16, 0.20);
+      const bloomGeo    = new THREE.DodecahedronGeometry(0.11, 0);
+
+      function makeWindowAssembly(shutterMat, seedIdx) {
+        const wg = new THREE.Group();
+        const frame = new THREE.Mesh(winFrameGeo, whiteTrimMat);
+        const pane  = new THREE.Mesh(winPaneGeo, winGlassMat);
+        const mV    = new THREE.Mesh(mullionVGeo, whiteTrimMat);
+        const mH    = new THREE.Mesh(mullionHGeo, whiteTrimMat);
+        const sill  = new THREE.Mesh(sillGeo, whiteTrimMat);
+        sill.position.set(0, -0.49, 0.04);
+        const shL = new THREE.Mesh(shutterGeo, shutterMat);
+        shL.position.set(-0.54, 0, 0.02);
+        shL.rotation.y = 0.14;
+        const shR = new THREE.Mesh(shutterGeo, shutterMat);
+        shR.position.set(0.54, 0, 0.02);
+        shR.rotation.y = -0.14;
+        const fBox = new THREE.Mesh(boxGeo, darkTimberMat);
+        fBox.position.set(0, -0.58, 0.09);
+        wg.add(frame, pane, mV, mH, sill, shL, shR, fBox);
+        // 3 bright coral/marigold blooms tucked in the window flower box!
+        for (let b = -1; b <= 1; b++) {
+          const flMat = new THREE.MeshStandardMaterial({
+            color: flowerBoxColors[(seedIdx + b + 4) % flowerBoxColors.length], roughness: 0.7
+          });
+          const fl = new THREE.Mesh(bloomGeo, flMat);
+          fl.position.set(b * 0.21, -0.46, 0.11);
+          wg.add(fl);
+        }
+        return wg;
+      }
+
+      const targetNodes = [];
+      root.traverse((obj) => {
+        if (!obj.visible) return;
+        const n = obj.name || '';
+        const isBuilding =
+          n.startsWith('Village_Cottage_') ||
+          n.startsWith('Town_') && !n.includes('Walls_and_Towers') ||
+          (n.startsWith('City_') && !n.includes('Plaza') && !n.includes('Market_Stall') && !n.includes('Ruby_Merchant')) ||
+          (n.includes('_StoreHouse') && !n.includes('PlayerBot'));
+        if (isBuilding && obj.isMesh && obj.geometry && obj.geometry.attributes && obj.geometry.attributes.position) {
+          targetNodes.push(obj);
+        }
+      });
+
+      const vTmp = new THREE.Vector3();
+      targetNodes.forEach((node, idx) => {
+        const pos = node.geometry.attributes.position;
+        let minY = 1e30, maxY = -1e30;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+        const totalH = maxY - minY;
+        if (totalH < 1.8) return;
+
+        // Measure the LOWER WALL footprint (y in [minY, minY + totalH*0.38]) so trims hug walls cleanly!
+        const wallCutY = minY + totalH * 0.38;
+        let wMinX = 1e30, wMaxX = -1e30, wMinZ = 1e30, wMaxZ = -1e30;
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          if (y <= wallCutY) {
+            const x = pos.getX(i), z = pos.getZ(i);
+            if (x < wMinX) wMinX = x; if (x > wMaxX) wMaxX = x;
+            if (z < wMinZ) wMinZ = z; if (z > wMaxZ) wMaxZ = z;
+          }
+        }
+        const wX = wMaxX - wMinX;
+        const wZ = wMaxZ - wMinZ;
+        if (wX < 1.6 || wZ < 1.6 || wX > 18 || wZ > 18) return;
+
+        const cx = (wMinX + wMaxX) * 0.5;
+        const cz = (wMinZ + wMaxZ) * 0.5;
+        const wallH = Math.min(totalH * 0.54, 4.2);
+        const dress = new THREE.Group();
+        dress.name = 'ArchDress_' + node.name;
+        const shutterMat = shutterMats[idx % shutterMats.length];
+
+        // 1. Flared Cut-Stone Foundation Plinth (grounds building firmly into meadow!)
+        const plinthH = 0.44;
+        const plinth = new THREE.Mesh(new THREE.BoxGeometry(wX + 0.34, plinthH, wZ + 0.34), stonePlinthMat);
+        plinth.position.set(cx, minY + plinthH * 0.45, cz);
+        plinth.castShadow = true; plinth.receiveShadow = true;
+        dress.add(plinth);
+        // Chamfered top stone ledge along plinth
+        const plinthCap = new THREE.Mesh(new THREE.BoxGeometry(wX + 0.22, 0.12, wZ + 0.22), whiteTrimMat);
+        plinthCap.position.set(cx, minY + plinthH * 0.92, cz);
+        dress.add(plinthCap);
+
+        // 2. Beveled Corner Timber/Stone Pilasters (breaks all 4 sharp 90-degree box corners!)
+        const postGeo = new THREE.BoxGeometry(0.24, wallH, 0.24);
+        const corners = [
+          [wMinX, wMinZ], [wMaxX, wMinZ], [wMinX, wMaxZ], [wMaxX, wMaxZ]
+        ];
+        for (const [px, pz] of corners) {
+          const post = new THREE.Mesh(postGeo, darkTimberMat);
+          post.position.set(px, minY + wallH * 0.5, pz);
+          post.rotation.y = Math.PI * 0.25; // 45-degree chamfered bevel silhouette!
+          post.castShadow = true;
+          dress.add(post);
+        }
+
+        // 3. Overhanging Timber Eave Fascia Beam wrapping top of walls
+        const eaveBeam = new THREE.Mesh(new THREE.BoxGeometry(wX + 0.42, 0.18, wZ + 0.42), darkTimberMat);
+        eaveBeam.position.set(cx, minY + wallH, cz);
+        eaveBeam.castShadow = true;
+        dress.add(eaveBeam);
+
+        // 4. Crisp White-Trimmed Recessed Windows with Shutters & Flower Boxes on front/back/side facades
+        const winY = minY + Math.min(wallH * 0.56, 2.05);
+        const winScale = Math.min(1.0, Math.max(0.68, Math.min(wX, wZ) / 4.2));
+        // Front (+Z) and Back (-Z) facades
+        const zOffsets = wX > 5.0 ? [-wX * 0.26, wX * 0.26] : [0];
+        for (const ox of zOffsets) {
+          const wF = makeWindowAssembly(shutterMat, idx);
+          wF.position.set(cx + ox, winY, wMaxZ + 0.04);
+          wF.scale.setScalar(winScale);
+          dress.add(wF);
+          const wB = makeWindowAssembly(shutterMat, idx + 1);
+          wB.position.set(cx + ox, winY, wMinZ - 0.04);
+          wB.rotation.y = Math.PI;
+          wB.scale.setScalar(winScale);
+          dress.add(wB);
+        }
+        // Left (-X) and Right (+X) facades
+        const wL = makeWindowAssembly(shutterMat, idx + 2);
+        wL.position.set(wMinX - 0.04, winY, cz);
+        wL.rotation.y = -Math.PI * 0.5;
+        wL.scale.setScalar(winScale);
+        dress.add(wL);
+        const wR = makeWindowAssembly(shutterMat, idx + 3);
+        wR.position.set(wMaxX + 0.04, winY, cz);
+        wR.rotation.y = Math.PI * 0.5;
+        wR.scale.setScalar(winScale);
+        dress.add(wR);
+
+        // 5. Cozy Stone/Brick Chimney with Flared Cap + Gentle Rising Hearth Smoke!
+        const chX = cx + (idx % 2 === 0 ? wX * 0.24 : -wX * 0.24);
+        const chZ = cz - wZ * 0.14;
+        const chBaseY = minY + wallH * 0.7;
+        const chTopY = maxY + 0.72;
+        const chH = Math.max(1.2, chTopY - chBaseY);
+        const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.62, chH, 0.62), brickChimneyMat);
+        chimney.position.set(chX, chBaseY + chH * 0.5, chZ);
+        chimney.castShadow = true;
+        dress.add(chimney);
+        const chCap = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.18, 0.80), stonePlinthMat);
+        chCap.position.set(chX, chTopY + 0.06, chZ);
+        dress.add(chCap);
+
+        // Spawn 2 soft animated smoke wisps above selected cozy cottages
+        if (idx % 2 === 0) {
+          node.updateWorldMatrix(true, false);
+          vTmp.set(chX, chTopY + 0.28, chZ).applyMatrix4(node.matrixWorld);
+          for (let sp = 0; sp < 2; sp++) {
+            const puff = new THREE.Mesh(smokeGeo, smokeMat);
+            puff.position.copy(vTmp);
+            scene.add(puff);
+            archSmokePuffs.push({
+              mesh: puff,
+              bx: vTmp.x, by: vTmp.y, bz: vTmp.z,
+              phase: sp * 0.5 + (idx * 0.17) % 1.0,
+              speed: 0.16 + (idx % 3) * 0.03
+            });
+          }
+        }
+
+        // 6. Warm Wrought-Iron Wall Lantern perched beside the front facade
+        const lantGroup = new THREE.Group();
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.34), ironMat);
+        const globe = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), lanternGlowMat);
+        globe.position.set(0, -0.14, 0.14);
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.12, 4), ironMat);
+        cap.position.set(0, -0.02, 0.14);
+        lantGroup.add(bracket, globe, cap);
+        lantGroup.position.set(cx + wX * 0.34, minY + Math.min(wallH * 0.66, 2.3), wMaxZ + 0.14);
+        dress.add(lantGroup);
+
+        node.add(dress);
+      });
+    }
+
+    function updateArchSmoke(t) {
+      for (let i = 0; i < archSmokePuffs.length; i++) {
+        const s = archSmokePuffs[i];
+        const p = (t * s.speed + s.phase) % 1.0;
+        s.mesh.position.set(
+          s.bx + Math.sin(t * 0.9 + i) * 0.35 + p * 0.9,
+          s.by + p * 3.4,
+          s.bz + Math.cos(t * 0.7 + i) * 0.25 + p * 0.4
+        );
+        const sc = 0.55 + p * 1.45;
+        s.mesh.scale.setScalar(sc);
+        s.mesh.visible = p < 0.95;
       }
     }
 
@@ -4424,8 +4732,8 @@
               const terrainMat = enhanceMaterialCinematic(new THREE.MeshStandardMaterial({
                 color: texReady ? '#ffffff' : '#90ba4e',
                 map: texReady ? valleyGroundTex : null,
-                bumpMap: groundBumpTex,
-                bumpScale: 0.09,
+                normalMap: groundBumpTex,
+                normalScale: new THREE.Vector2(1.15, 1.15),
                 roughness: 0.90,
                 metalness: 0.0,
                 vertexColors: bakedAoEnabled,
@@ -4577,6 +4885,7 @@
         spawnFarmClients();
         batchInstancedTrees(valleyRoot);
         buildCloudSea();
+        dressValleyArchitecture(valleyRoot);
         valleyReadyForLiving = true;
         if (valleyGroundTex.image && valleyGroundTex.image.width > 0) {
           buildLivingZeldaValley(valleyGroundTex);
@@ -6445,6 +6754,7 @@
       // Tick Zelda Switch 2 atmosphere, water ripples, foliage wind & living wildlife
       CINE_UNIFORMS.uTime.value = t;
       updateLivingZeldaValley(t);
+      updateArchSmoke(t);
       skyDome.position.copy(camera.position);
 
       // Keep high-res crisp sun shadow frustum centered around view focus (quantized to prevent shimmer)
