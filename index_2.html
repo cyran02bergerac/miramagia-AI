@@ -451,12 +451,12 @@
           <b>376 / 376 primitives</b> de <code>miramagia_rpg_valley_v2.glb</code> disposent d'UVs dépliés et d'une occlusion ambiante pré-calculée (raytracing BVH 20 rayons + contact sol + crevasses).
         </div>
         <div style="background:rgba(74,222,128,0.11);border:1px solid rgba(134,239,172,0.36);border-radius:10px;padding:9px 12px;">
-          <b style="color:#86efac;">4. Parterre de Touffes 3D Ghibli (Optimisé Zelda)</b>
+          <b style="color:#86efac;">4. Parterre de Vrais Brins 3D Courbés (Style Zelda BotW)</b>
           <span id="tech-grass-stats" style="float:right;font-size:11px;color:#bbf7d0;opacity:0.9;">Chargement…</span><br/>
+          • <b>Vrais Brins 3D Opaques</b> : gerbes de <b>7 brins courbés</b> en éventail à 360° (zéro carte en croix, zéro <code>alphaTest</code> → zéro overdraw transparent) + dégradé peint par vertex + normales lissées.<br/>
           • <b>Heightmap O(1)</b> : rasterisation du terrain en mémoire (0 raycast CPU au chargement).<br/>
           • <b>Chunks Spatiaux 16×16 m</b> : <b>Frustum Culling</b> automatique Three.js (les tuiles hors écran ne sont pas dessinées).<br/>
-          • <b>Distance Fade GPU</b> : fondu doux entre 34 m et 52 m + désactivation des chunks lointains (0 pixel gaspillé au loin).<br/>
-          • <b>Instancing X-Crossed</b> : 2 cartes croisées inclinées (−33 % d'overdraw) + vent GPU + pétales pastel.
+          • <b>Distance Fade GPU</b> : fondu doux entre 34 m et 52 m + désactivation des chunks lointains + vent GPU + pétales pastel.
         </div>
         <div style="display:flex;flex-direction:column;gap:7px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.14);border-radius:10px;padding:8px 12px;">
@@ -2663,29 +2663,71 @@
     }
 
     function createStylizedGrassTuftGeo() {
-      // 2 crossed outward-leaning X-cards (4 tris per lush ~40-blade clump -> -33% GPU overdraw for dense carpets!)
+      // Real 3D curved Ghibli/Zelda grass clump: 7 broad outward-arching opaque blades (21 tris, ZERO cross cards, ZERO alphaTest!)
       const positions = [];
       const normals = [];
+      const colors = [];
       const uvs = [];
-      const angles = [0, Math.PI * 0.5];
-      const w = 1.18;
-      const h = 0.54;
-      for (let c = 0; c < 2; c++) {
-        const a = angles[c];
-        const ca = Math.cos(a), sa = Math.sin(a);
-        const px = -sa * 0.10, pz = ca * 0.10; // slight outward lean for lush 3/4 view fullness
-        const v0 = [-ca * w * 0.5, -0.04, -sa * w * 0.5];
-        const v1 = [ ca * w * 0.5, -0.04,  sa * w * 0.5];
-        const v2 = [ ca * w * 0.55 + px, h,  sa * w * 0.55 + pz];
-        const v3 = [-ca * w * 0.55 + px, h, -sa * w * 0.55 + pz];
-        positions.push(...v0, ...v1, ...v2, ...v0, ...v2, ...v3);
-        // Upward-facing smooth Ghibli normals -> soft luminous shading with zero dark backface seams!
-        for (let k = 0; k < 6; k++) normals.push(0, 1, 0);
-        uvs.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+
+      // 5 outer broad arching blades + 2 inner slightly taller upright-curving blades
+      const blades = [
+        // [angleDeg, rOff, width, height, lean]
+        [0,    0.09, 0.18, 0.42, 0.34],
+        [72,   0.10, 0.17, 0.46, 0.37],
+        [145,  0.09, 0.19, 0.40, 0.32],
+        [218,  0.11, 0.17, 0.44, 0.36],
+        [290,  0.08, 0.18, 0.41, 0.33],
+        [38,   0.04, 0.15, 0.50, 0.21],
+        [205,  0.04, 0.15, 0.48, 0.19],
+      ];
+
+      // Rich painterly linear-RGB vertex colors (deep emerald root AO -> lush meadow mid -> sunlit spring-green tips)
+      const cBase = [0.09, 0.27, 0.05];
+      const cMid  = [0.23, 0.54, 0.10];
+      const cTip  = [0.50, 0.79, 0.18];
+
+      const pushVert = (p, c, tipFactor) => {
+        positions.push(p[0], p[1], p[2]);
+        // Smooth upward-facing Zelda normals -> soft velvety carpet with zero harsh faceted shadows!
+        normals.push(0, 1, 0);
+        colors.push(c[0], c[1], c[2]);
+        uvs.push(0.5, tipFactor);
+      };
+
+      for (let b = 0; b < blades.length; b++) {
+        const [angDeg, rOff, w, h, lean] = blades[b];
+        const ang = (angDeg * Math.PI) / 180;
+        const dx = Math.cos(ang), dz = Math.sin(ang);
+        const tx = -dz, tz = dx; // perpendicular blade width axis
+
+        const bx = dx * rOff, bz = dz * rOff;
+        const v0 = [bx - tx * w * 0.5, -0.03, bz - tz * w * 0.5];
+        const v1 = [bx + tx * w * 0.5, -0.03, bz + tz * w * 0.5];
+
+        const mx = bx + dx * lean * 0.38, my = h * 0.56, mz = bz + dz * lean * 0.38;
+        const v2 = [mx - tx * w * 0.36, my, mz - tz * w * 0.36];
+        const v3 = [mx + tx * w * 0.36, my, mz + tz * w * 0.36];
+
+        const v4 = [bx + dx * lean, h, bz + dz * lean];
+
+        // Quad 1 (base -> mid)
+        pushVert(v0, cBase, 0.0);
+        pushVert(v1, cBase, 0.0);
+        pushVert(v3, cMid, 0.56);
+        pushVert(v0, cBase, 0.0);
+        pushVert(v3, cMid, 0.56);
+        pushVert(v2, cMid, 0.56);
+
+        // Tip triangle (mid -> arched tip)
+        pushVert(v2, cMid, 0.56);
+        pushVert(v3, cMid, 0.56);
+        pushVert(v4, cTip, 1.0);
       }
+
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       return geo;
     }
@@ -2982,21 +3024,16 @@
         }
 
         if (totalTufts > 0) {
-          const grassCardTex = texLoader.load('./assets/grass_clump_ghibli.png');
-          grassCardTex.colorSpace = THREE.SRGBColorSpace;
-          grassCardTex.anisotropy = MAX_ANISO;
-
           const grassGeo = createStylizedGrassTuftGeo();
           const grassMat = new THREE.MeshStandardMaterial({
-            map: grassCardTex,
             color: '#ffffff',
-            alphaTest: 0.45,
-            roughness: 0.86,
+            vertexColors: true,
+            roughness: 0.84,
             metalness: 0.0,
             side: THREE.DoubleSide,
           });
           grassMat.userData.__cineEnhanced = true;
-          grassMat.customProgramCacheKey = () => 'miramagia_ghibli_clump_grass_v5_zelda_chunks';
+          grassMat.customProgramCacheKey = () => 'miramagia_ghibli_3d_blades_v6_opaque_chunks';
           grassMat.onBeforeCompile = (shader) => {
             shader.uniforms.uCineTime   = CINE_UNIFORMS.uTime;
             shader.uniforms.uFogSunDir  = CINE_UNIFORMS.uSunDir;
