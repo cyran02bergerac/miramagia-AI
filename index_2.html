@@ -286,6 +286,7 @@
           <button class="btn" id="btn-toggle-seeds">🌱 Barre Graines</button>
           <button class="btn" id="btn-sun">☀️ Jour / Crépuscule</button>
           <button class="btn" id="btn-cine" style="color:#a7f3d0;">✨ Cinématique : ON</button>
+          <button class="btn" id="btn-quality" style="color:#fde68a;">🎮 Qualité : Ultra</button>
           <button class="btn" id="btn-reset-save" style="color:#fca5a5;">🔄 Nouvelle Partie</button>
         </div>
       </div>
@@ -453,11 +454,27 @@
     scene.background = new THREE.Color('#2a9df4');
     scene.fog = new THREE.Fog('#7cc8ff', 320, 750);
 
-    // Shared RallyBench-inspired atmosphere & foliage uniforms (updated live for Day/Dusk & animation)
+    const IS_MOBILE_DEVICE = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) || window.innerWidth < 769;
+    let ultraQuality = !IS_MOBILE_DEVICE;
+    const MAX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+    function applyMaxAnisotropy(mat) {
+      if (!mat) return;
+      for (const k of ['map', 'bumpMap', 'normalMap', 'roughnessMap']) {
+        if (mat[k]) {
+          mat[k].anisotropy = MAX_ANISO;
+          mat[k].needsUpdate = true;
+        }
+      }
+    }
+
+    // Shared RallyBench + Zelda Switch 2 atmosphere, rim-light & foliage uniforms
     const CINE_UNIFORMS = {
       uTime:              { value: 0 },
       uSunDir:            { value: new THREE.Vector3(-58, 58, 42).normalize() },
       uSunColor:          { value: new THREE.Color('#ffe89e') },
+      uRimColor:          { value: new THREE.Color('#fff1bd') },
+      uRimStrength:       { value: 0.24 },
+      uShadowBounce:      { value: new THREE.Color('#5ca8ff') },
       uFogHeightBase:     { value: 1.5 },
       uFogHeightFalloff:  { value: 0.25 },
       uFogHeightStrength: { value: 0.0 },
@@ -537,15 +554,21 @@
     rebuildSkyEnvironment();
     scene.environmentIntensity = 0.45;
 
-    // Height Fog + Sun Aerial Scattering (+ optional Backlit Foliage & Wind Sway)
-    function enhanceMaterialCinematic(mat, isFoliage = false) {
+    // Zelda Switch 2 Stylized Atmosphere: Rim Lighting, Sky-Blue Shadow Bounce, Height Fog & Backlit Foliage
+    function enhanceMaterialCinematic(mat, isFoliage = false, isTerrain = false) {
       if (!mat || mat.userData.__cineEnhanced || mat.isShaderMaterial) return mat;
       mat.userData.__cineEnhanced = true;
-      mat.customProgramCacheKey = () => (isFoliage ? 'miramagia_cine_foliage_v2' : 'miramagia_cine_atmo_v2');
+      applyMaxAnisotropy(mat);
+      const hasNormals = !mat.isMeshBasicMaterial && !mat.isPointsMaterial && !mat.isLineBasicMaterial;
+      const cacheKey = 'miramagia_zelda_v3_' + (isFoliage ? 'fol' : (isTerrain ? 'ter' : (hasNormals ? 'lit' : 'bas')));
+      mat.customProgramCacheKey = () => cacheKey;
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uCineTime          = CINE_UNIFORMS.uTime;
         shader.uniforms.uFogSunDir         = CINE_UNIFORMS.uSunDir;
         shader.uniforms.uFogSunCol         = CINE_UNIFORMS.uSunColor;
+        shader.uniforms.uRimColor          = CINE_UNIFORMS.uRimColor;
+        shader.uniforms.uRimStrength       = CINE_UNIFORMS.uRimStrength;
+        shader.uniforms.uShadowBounce      = CINE_UNIFORMS.uShadowBounce;
         shader.uniforms.uFogHeightBase     = CINE_UNIFORMS.uFogHeightBase;
         shader.uniforms.uFogHeightFalloff  = CINE_UNIFORMS.uFogHeightFalloff;
         shader.uniforms.uFogHeightStrength = CINE_UNIFORMS.uFogHeightStrength;
@@ -556,7 +579,8 @@
             '#include <common>',
             `#include <common>
             uniform float uCineTime;
-            varying vec3 vCineWorldPos;`
+            varying vec3 vCineWorldPos;
+            ${hasNormals ? 'varying vec3 vCineWorldNormal;' : ''}`
           )
           .replace(
             '#include <project_vertex>',
@@ -566,7 +590,13 @@
               cineWp = instanceMatrix * cineWp;
             #endif
             cineWp = modelMatrix * cineWp;
-            vCineWorldPos = cineWp.xyz;`
+            vCineWorldPos = cineWp.xyz;
+            ${hasNormals ? `
+            vec3 cineN = objectNormal;
+            #ifdef USE_INSTANCING
+              cineN = mat3(instanceMatrix) * cineN;
+            #endif
+            vCineWorldNormal = normalize(mat3(modelMatrix) * cineN);` : ''}`
           );
 
         if (isFoliage) {
@@ -592,11 +622,15 @@
             `#include <common>
             uniform vec3 uFogSunDir;
             uniform vec3 uFogSunCol;
+            uniform vec3 uRimColor;
+            uniform float uRimStrength;
+            uniform vec3 uShadowBounce;
             uniform float uFogHeightBase;
             uniform float uFogHeightFalloff;
             uniform float uFogHeightStrength;
             uniform float uFogSunStrength;
-            varying vec3 vCineWorldPos;`
+            varying vec3 vCineWorldPos;
+            ${hasNormals ? 'varying vec3 vCineWorldNormal;' : ''}`
           )
           .replace(
             '#include <fog_fragment>',
@@ -614,13 +648,36 @@
             #endif`
           );
 
-        if (isFoliage) {
+        if (isTerrain) {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
+            // Close-up procedural painted grass/earth micro-detail (crisp when zoomed in!)
+            float microD1 = sin(vCineWorldPos.x * 3.7 + cos(vCineWorldPos.z * 3.3)) * cos(vCineWorldPos.z * 4.1 - sin(vCineWorldPos.x * 2.9));
+            float microD2 = sin(vCineWorldPos.x * 11.5 - vCineWorldPos.z * 9.7) * 0.5;
+            float microFade = 1.0 - smoothstep(22.0, 78.0, length(vCineWorldPos - cameraPosition));
+            diffuseColor.rgb *= (1.0 + (microD1 * 0.045 + microD2 * 0.025) * microFade);`
+          );
+        }
+
+        if (hasNormals) {
+          const rimMult = isTerrain ? '0.08' : (isFoliage ? '0.32' : '1.0');
+          const foliageSnippet = isFoliage ? `
+            float leafBackLight = pow(clamp(dot(zViewDir, -zSunDir), 0.0, 1.0), 2.6);
+            float leafCrown = clamp((vCineWorldPos.y - 2.8) * 0.10, 0.30, 1.0);
+            outgoingLight += diffuseColor.rgb * uFogSunCol * (leafBackLight * 0.52 + 0.07) * leafCrown;` : '';
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <opaque_fragment>',
-            `vec3 leafViewDir = normalize(cameraPosition - vCineWorldPos);
-            float leafBackLight = pow(clamp(dot(leafViewDir, -normalize(uFogSunDir)), 0.0, 1.0), 3.0);
-            float leafCrown = clamp((vCineWorldPos.y - 3.0) * 0.09, 0.25, 1.0);
-            outgoingLight += diffuseColor.rgb * uFogSunCol * (leafBackLight * 0.42 + 0.04) * leafCrown;
+            `vec3 zViewDir = normalize(cameraPosition - vCineWorldPos);
+            vec3 zNorm = normalize(vCineWorldNormal);
+            vec3 zSunDir = normalize(uFogSunDir);
+            float zNdotV = clamp(dot(zNorm, zViewDir), 0.0, 1.0);
+            float zSunFacing = smoothstep(-0.25, 0.75, dot(zNorm, zSunDir));
+            float zFresnel = pow(1.0 - zNdotV, 3.2) * (0.35 + 0.65 * zSunFacing);
+            outgoingLight += uRimColor * zFresnel * uRimStrength * ${rimMult};
+            float zShadowSide = 1.0 - smoothstep(-0.15, 0.45, dot(zNorm, zSunDir));
+            outgoingLight += diffuseColor.rgb * uShadowBounce * zShadowSide * 0.18;
+            ${foliageSnippet}
             #include <opaque_fragment>`
           );
         }
@@ -648,13 +705,14 @@
     sun.target.position.set(0, 4, 0);
     scene.add(sun.target);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    const SHADOW_RES = ultraQuality ? 4096 : 2048;
+    sun.shadow.mapSize.set(SHADOW_RES, SHADOW_RES);
     sun.shadow.camera.near = 5; sun.shadow.camera.far = 230;
-    const SHADOW_HALF = 56; // Tighter frustum following the Mage -> ~2.7x sharper shadows!
+    const SHADOW_HALF = 48; // Tighter frustum + 4K map on desktop -> razor-sharp Switch 2 shadows!
     sun.shadow.camera.left = -SHADOW_HALF; sun.shadow.camera.right = SHADOW_HALF;
     sun.shadow.camera.top = SHADOW_HALF; sun.shadow.camera.bottom = -SHADOW_HALF;
-    sun.shadow.bias = -0.0004;
-    sun.shadow.normalBias = 0.025;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.normalBias = 0.022;
     scene.add(sun);
 
     const rim = new THREE.DirectionalLight('#64b5f6', 0.42);
@@ -2470,6 +2528,473 @@
     }
 
     // =========================================================================
+    // 5D. ZELDA SWITCH 2 LIVING VALLEY: TERRAIN-MATCHED 3D GRASS, WILDFLOWERS,
+    //     FLUTTERING BUTTERFLIES, SOARING ALPINE BIRDS & GOLDEN SUN MOTES!
+    // =========================================================================
+    let livingValleyGroup = null;
+    let grassInstancedMesh = null;
+    let flowerInstancedMesh = null;
+    const livingButterflies = [];
+    const livingBirds = [];
+    let livingMotesPoints = null;
+    let livingMotesMat = null;
+    let livingMotesBasePos = null;
+    let waterfallSprayPoints = null;
+    let waterfallSprayData = null;
+
+    function makeSoftGlowSpriteTex() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+      g.addColorStop(0.35, 'rgba(255,250,210,0.75)');
+      g.addColorStop(0.75, 'rgba(255,235,160,0.18)');
+      g.addColorStop(1.0, 'rgba(255,235,160,0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createStylizedGrassTuftGeo() {
+      // 3 crossed tapered grass blades in one lightweight BufferGeometry (9 triangles per tuft!)
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const angles = [0, Math.PI * 0.34, Math.PI * 0.68];
+      for (let b = 0; b < 3; b++) {
+        const a = angles[b];
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const ox = (b - 1) * 0.055;
+        const oz = ((b % 2) - 0.5) * 0.055;
+        const hw = 0.075;
+        const mw = 0.042;
+        const h1 = 0.24;
+        const h2 = 0.46 + (b === 1 ? 0.08 : 0.0);
+        const lean = 0.075 * (b - 1);
+        const p0 = [ox - ca * hw, 0.0, oz - sa * hw];
+        const p1 = [ox + ca * hw, 0.0, oz + sa * hw];
+        const p2 = [ox - ca * mw + lean * 0.4, h1, oz - sa * mw + lean * 0.2];
+        const p3 = [ox + ca * mw + lean * 0.4, h1, oz + sa * mw + lean * 0.2];
+        const p4 = [ox + lean, h2, oz + lean * 0.5];
+        // Bottom quad (2 tris) + Top tip tri
+        const tris = [
+          [p0, p1, p3, [0, 0], [1, 0], [1, 0.55]],
+          [p0, p3, p2, [0, 0], [1, 0.55], [0, 0.55]],
+          [p2, p3, p4, [0, 0.55], [1, 0.55], [0.5, 1.0]],
+        ];
+        for (const [v0, v1, v2, uv0, uv1, uv2] of tris) {
+          positions.push(...v0, ...v1, ...v2);
+          // Upward-biased smooth Zelda foliage normals (no dark harsh shading!)
+          normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+          uvs.push(...uv0, ...uv1, ...uv2);
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      return geo;
+    }
+
+    function isPointInsideCollider(x, z, pad = 0.65) {
+      for (let i = 0; i < circleColliders.length; i++) {
+        const c = circleColliders[i];
+        const dx = x - c.x, dz = z - c.z;
+        const r = c.r + pad;
+        if (dx * dx + dz * dz < r * r) return true;
+      }
+      for (let i = 0; i < obbColliders.length; i++) {
+        const b = obbColliders[i];
+        const dx = x - b.cx, dz = z - b.cz;
+        const lx = dx * b.cos - dz * b.sin;
+        const lz = dx * b.sin + dz * b.cos;
+        if (Math.abs(lx) < b.hw + pad && Math.abs(lz) < b.hd + pad) return true;
+      }
+      return false;
+    }
+
+    function buildLivingZeldaValley(groundTex) {
+      if (livingValleyGroup) scene.remove(livingValleyGroup);
+      livingValleyGroup = new THREE.Group();
+      scene.add(livingValleyGroup);
+
+      // 1. Sample ground image colors onto a 512x512 canvas so grass ONLY grows on green meadows & matches ground color!
+      let imgData = null;
+      const sampleRes = 512;
+      if (groundTex && groundTex.image && groundTex.image.width > 0) {
+        try {
+          const c = document.createElement('canvas');
+          c.width = c.height = sampleRes;
+          const ctx = c.getContext('2d');
+          ctx.drawImage(groundTex.image, 0, 0, sampleRes, sampleRes);
+          imgData = ctx.getImageData(0, 0, sampleRes, sampleRes).data;
+        } catch (_) { imgData = null; }
+      }
+
+      // Collect 9x9 farm plot centers to keep grass off tilled soil beds
+      const farmClearCenters = [];
+      if (valleyRoot) {
+        valleyRoot.traverse((o) => {
+          if (o.name && o.name.includes('_Field9x9')) {
+            const p = new THREE.Vector3();
+            o.getWorldPosition(p);
+            farmClearCenters.push(p);
+          }
+        });
+      }
+
+      // 2. Raycast Valley_Terrain for lush Hyrule-style 3D grass tufts & wildflowers
+      if (valleyTerrainMesh) {
+        const rand = seededRand(90210);
+        const ray = new THREE.Raycaster();
+        const down = new THREE.Vector3(0, -1, 0);
+        const origin = new THREE.Vector3();
+        const maxGrass = ultraQuality ? 3200 : 1500;
+        const maxFlowers = ultraQuality ? 380 : 180;
+        const grassSpots = [];
+        const flowerSpots = [];
+
+        const attempts = ultraQuality ? 9500 : 4800;
+        for (let i = 0; i < attempts && grassSpots.length < maxGrass; i++) {
+          const x = (rand() - 0.5) * 144;
+          const z = -54 + rand() * 116;
+          if (isPointInsideCollider(x, z, 0.75)) continue;
+          let onFarmPlot = false;
+          for (let f = 0; f < farmClearCenters.length; f++) {
+            const fc = farmClearCenters[f];
+            if (Math.abs(x - fc.x) < 6.4 && Math.abs(z - fc.z) < 6.4) { onFarmPlot = true; break; }
+          }
+          if (onFarmPlot) continue;
+
+          origin.set(x, 34, z);
+          ray.set(origin, down);
+          const hits = ray.intersectObject(valleyTerrainMesh, false);
+          if (!hits.length) continue;
+          const h = hits[0];
+          if (h.point.y < WATER_SURFACE_Y + 0.28 || h.point.y > 8.4) continue;
+          if (h.face && h.face.normal.y < 0.87) continue;
+
+          let r = 105, g = 158, b = 62;
+          if (imgData && h.uv) {
+            const u = ((h.uv.x % 1) + 1) % 1;
+            const v = ((h.uv.y % 1) + 1) % 1;
+            const px = Math.min(sampleRes - 1, Math.floor(u * sampleRes));
+            const py = Math.min(sampleRes - 1, Math.floor(v * sampleRes));
+            const idx = (py * sampleRes + px) * 4;
+            r = imgData[idx]; g = imgData[idx + 1]; b = imgData[idx + 2];
+            // Only spawn grass on green meadow pixels (never on stone roads, dirt paths, or sand!)
+            if (!(g > r + 8 && g > b + 14 && g > 68)) continue;
+          }
+
+          grassSpots.push({
+            x, y: h.point.y - 0.02, z,
+            rot: rand() * Math.PI * 2,
+            sx: 0.78 + rand() * 0.65,
+            sy: 0.68 + rand() * 0.75,
+            r, g, b
+          });
+          if (flowerSpots.length < maxFlowers && rand() < 0.13) {
+            flowerSpots.push({
+              x: x + (rand() - 0.5) * 0.35,
+              y: h.point.y + 0.16 + rand() * 0.14,
+              z: z + (rand() - 0.5) * 0.35,
+              s: 0.085 + rand() * 0.065,
+              rot: rand() * Math.PI * 2
+            });
+          }
+        }
+
+        if (grassSpots.length > 0) {
+          const grassGeo = createStylizedGrassTuftGeo();
+          const grassMat = new THREE.MeshStandardMaterial({
+            color: '#ffffff',
+            roughness: 0.84,
+            metalness: 0.0,
+            side: THREE.DoubleSide,
+          });
+          grassMat.userData.__cineEnhanced = true;
+          grassMat.customProgramCacheKey = () => 'miramagia_zelda_grass_v1';
+          grassMat.onBeforeCompile = (shader) => {
+            shader.uniforms.uCineTime = CINE_UNIFORMS.uTime;
+            shader.uniforms.uFogSunDir = CINE_UNIFORMS.uSunDir;
+            shader.uniforms.uFogSunCol = CINE_UNIFORMS.uSunColor;
+            shader.vertexShader = shader.vertexShader
+              .replace(
+                '#include <common>',
+                `#include <common>
+                uniform float uCineTime;
+                varying float vGrassTip;
+                varying vec3 vGrassWp;`
+              )
+              .replace(
+                '#include <begin_vertex>',
+                `#include <begin_vertex>
+                vGrassTip = clamp(uv.y, 0.0, 1.0);
+                vec4 gWp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
+                // Rolling Hyrule Field wind waves across the valley!
+                float gust = sin(uCineTime * 2.15 + gWp.x * 0.15 + gWp.z * 0.12) * 0.13
+                           + cos(uCineTime * 3.4 - gWp.x * 0.31 + gWp.z * 0.24) * 0.05;
+                float bend = vGrassTip * vGrassTip;
+                transformed.x += gust * bend;
+                transformed.z += gust * 0.65 * bend;
+                vGrassWp = gWp.xyz;`
+              );
+            shader.fragmentShader = shader.fragmentShader
+              .replace(
+                '#include <common>',
+                `#include <common>
+                uniform vec3 uFogSunDir;
+                uniform vec3 uFogSunCol;
+                varying float vGrassTip;
+                varying vec3 vGrassWp;`
+              )
+              .replace(
+                '#include <color_fragment>',
+                `#include <color_fragment>
+                // Seamless root grounding -> vibrant sunlit chartreuse tips
+                diffuseColor.rgb *= mix(0.76, 1.24, vGrassTip);
+                diffuseColor.rgb += vec3(0.06, 0.08, 0.0) * vGrassTip;`
+              )
+              .replace(
+                '#include <opaque_fragment>',
+                `vec3 gView = normalize(cameraPosition - vGrassWp);
+                float gBack = pow(clamp(dot(gView, -normalize(uFogSunDir)), 0.0, 1.0), 3.0);
+                outgoingLight += diffuseColor.rgb * uFogSunCol * gBack * 0.36 * vGrassTip;
+                #include <opaque_fragment>`
+              );
+          };
+
+          grassInstancedMesh = new THREE.InstancedMesh(grassGeo, grassMat, grassSpots.length);
+          const dummy = new THREE.Object3D();
+          const tmpCol = new THREE.Color();
+          for (let i = 0; i < grassSpots.length; i++) {
+            const s = grassSpots[i];
+            dummy.position.set(s.x, s.y, s.z);
+            dummy.rotation.set(0, s.rot, 0);
+            dummy.scale.set(s.sx, s.sy, s.sx);
+            dummy.updateMatrix();
+            grassInstancedMesh.setMatrixAt(i, dummy.matrix);
+            tmpCol.setRGB(
+              Math.min(1, (s.r / 255) * 1.08),
+              Math.min(1, (s.g / 255) * 1.12),
+              Math.min(1, (s.b / 255) * 0.96)
+            );
+            grassInstancedMesh.setColorAt(i, tmpCol);
+          }
+          grassInstancedMesh.instanceMatrix.needsUpdate = true;
+          if (grassInstancedMesh.instanceColor) grassInstancedMesh.instanceColor.needsUpdate = true;
+          grassInstancedMesh.castShadow = false;
+          grassInstancedMesh.receiveShadow = true;
+          livingValleyGroup.add(grassInstancedMesh);
+        }
+
+        if (flowerSpots.length > 0) {
+          const flGeo = new THREE.DodecahedronGeometry(1.0, 0);
+          const flMat = new THREE.MeshStandardMaterial({
+            color: '#ffffff', roughness: 0.65, metalness: 0.0, emissive: '#fff4c2', emissiveIntensity: 0.08
+          });
+          enhanceMaterialCinematic(flMat, false);
+          flowerInstancedMesh = new THREE.InstancedMesh(flGeo, flMat, flowerSpots.length);
+          const dummy = new THREE.Object3D();
+          const palette = ['#ffffff', '#fde047', '#f472b6', '#60a5fa', '#fbbf24', '#c084fc'];
+          const tmpCol = new THREE.Color();
+          for (let i = 0; i < flowerSpots.length; i++) {
+            const f = flowerSpots[i];
+            dummy.position.set(f.x, f.y, f.z);
+            dummy.rotation.set(0, f.rot, 0);
+            dummy.scale.set(f.s, f.s * 0.58, f.s);
+            dummy.updateMatrix();
+            flowerInstancedMesh.setMatrixAt(i, dummy.matrix);
+            tmpCol.set(palette[i % palette.length]);
+            flowerInstancedMesh.setColorAt(i, tmpCol);
+          }
+          flowerInstancedMesh.instanceMatrix.needsUpdate = true;
+          if (flowerInstancedMesh.instanceColor) flowerInstancedMesh.instanceColor.needsUpdate = true;
+          livingValleyGroup.add(flowerInstancedMesh);
+        }
+      }
+
+      // 3. Fluttering Butterflies around the gardens & sunlit meadows
+      livingButterflies.length = 0;
+      const bfRand = seededRand(777);
+      const bfColors = ['#fbbf24', '#38bdf8', '#f472b6', '#fef08a', '#ffffff', '#fb923c'];
+      const wingGeo = new THREE.PlaneGeometry(0.22, 0.16);
+      wingGeo.translate(0.11, 0, 0);
+      for (let i = 0; i < 16; i++) {
+        const g = new THREE.Group();
+        const wMat = new THREE.MeshBasicMaterial({ color: bfColors[i % bfColors.length], side: THREE.DoubleSide });
+        const wL = new THREE.Mesh(wingGeo, wMat);
+        const wR = new THREE.Mesh(wingGeo, wMat);
+        wL.rotation.y = Math.PI;
+        g.add(wL, wR);
+        const cx = (i < 6 ? 6 + (bfRand() - 0.5) * 18 : (bfRand() - 0.5) * 84);
+        const cz = (i < 6 ? 35 + (bfRand() - 0.5) * 16 : -26 + bfRand() * 76);
+        const baseY = 5.4 + bfRand() * 2.2;
+        g.position.set(cx, baseY, cz);
+        livingValleyGroup.add(g);
+        livingButterflies.push({
+          group: g, wL, wR, cx, cz, baseY,
+          rx: 2.2 + bfRand() * 4.5,
+          rz: 2.0 + bfRand() * 4.2,
+          speed: 0.45 + bfRand() * 0.45,
+          phase: bfRand() * Math.PI * 2,
+          flapSpeed: 12 + bfRand() * 6
+        });
+      }
+
+      // 4. Soaring Alpine Birds circling high above the sunny Dolomites peaks
+      livingBirds.length = 0;
+      const bRand = seededRand(3141);
+      const birdWingGeo = new THREE.PlaneGeometry(0.95, 0.32);
+      birdWingGeo.translate(0.475, 0, 0);
+      const birdMat = new THREE.MeshBasicMaterial({ color: '#f8fafc', side: THREE.DoubleSide });
+      for (let i = 0; i < 8; i++) {
+        const g = new THREE.Group();
+        const wL = new THREE.Mesh(birdWingGeo, birdMat);
+        const wR = new THREE.Mesh(birdWingGeo, birdMat);
+        wL.rotation.y = Math.PI;
+        g.add(wL, wR);
+        livingValleyGroup.add(g);
+        livingBirds.push({
+          group: g, wL, wR,
+          cx: -15 + (bRand() - 0.5) * 70,
+          cz: -28 + (bRand() - 0.5) * 45,
+          radius: 18 + bRand() * 24,
+          y: 26 + bRand() * 16,
+          speed: 0.14 + bRand() * 0.10,
+          phase: bRand() * Math.PI * 2,
+          flapOffset: bRand() * Math.PI * 2
+        });
+      }
+
+      // 5. Floating Golden Sun Motes (transform into glowing Fireflies at Dusk!)
+      const moteCount = ultraQuality ? 110 : 60;
+      const motePos = new Float32Array(moteCount * 3);
+      livingMotesBasePos = new Float32Array(moteCount * 3);
+      const mRand = seededRand(2026);
+      for (let i = 0; i < moteCount; i++) {
+        const x = (mRand() - 0.5) * 110;
+        const y = 4.6 + mRand() * 9.5;
+        const z = -34 + mRand() * 96;
+        motePos[i * 3] = livingMotesBasePos[i * 3] = x;
+        motePos[i * 3 + 1] = livingMotesBasePos[i * 3 + 1] = y;
+        motePos[i * 3 + 2] = livingMotesBasePos[i * 3 + 2] = z;
+      }
+      const moteGeo = new THREE.BufferGeometry();
+      moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+      livingMotesMat = new THREE.PointsMaterial({
+        map: makeSoftGlowSpriteTex(),
+        color: '#fff3b0',
+        size: 0.42,
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      livingMotesPoints = new THREE.Points(moteGeo, livingMotesMat);
+      livingValleyGroup.add(livingMotesPoints);
+    }
+
+    function buildWaterfallSpray(waterfallMesh) {
+      if (!waterfallMesh || !livingValleyGroup) return;
+      const box = new THREE.Box3().setFromObject(waterfallMesh);
+      const cx = (box.min.x + box.max.x) * 0.5;
+      const cz = (box.min.z + box.max.z) * 0.5;
+      const baseY = Math.max(WATER_SURFACE_Y, box.min.y + 0.15);
+      const count = 48;
+      const pos = new Float32Array(count * 3);
+      waterfallSprayData = [];
+      for (let i = 0; i < count; i++) {
+        const d = {
+          ox: (Math.random() - 0.5) * Math.max(2.2, (box.max.x - box.min.x) * 0.8),
+          oz: (Math.random() - 0.5) * Math.max(2.2, (box.max.z - box.min.z) * 0.8),
+          phase: Math.random(),
+          speed: 0.35 + Math.random() * 0.45,
+          cx, baseY, cz
+        };
+        waterfallSprayData.push(d);
+        pos[i * 3] = cx + d.ox;
+        pos[i * 3 + 1] = baseY;
+        pos[i * 3 + 2] = cz + d.oz;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const mat = new THREE.PointsMaterial({
+        map: makeSoftGlowSpriteTex(),
+        color: '#e0f7ff',
+        size: 1.55,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      });
+      waterfallSprayPoints = new THREE.Points(geo, mat);
+      livingValleyGroup.add(waterfallSprayPoints);
+    }
+
+    function updateLivingZeldaValley(t) {
+      // Animate fluttering butterflies
+      for (let i = 0; i < livingButterflies.length; i++) {
+        const b = livingButterflies[i];
+        b.group.visible = !dusk;
+        if (dusk) continue;
+        const a = t * b.speed + b.phase;
+        const nx = b.cx + Math.cos(a) * b.rx;
+        const nz = b.cz + Math.sin(a * 1.5) * b.rz;
+        const ny = b.baseY + Math.sin(a * 3.1) * 0.55;
+        const dx = nx - b.group.position.x, dz = nz - b.group.position.z;
+        b.group.position.set(nx, ny, nz);
+        if (dx * dx + dz * dz > 1e-6) b.group.rotation.y = Math.atan2(dx, dz);
+        const flap = Math.sin(t * b.flapSpeed + b.phase) * 0.85;
+        b.wL.rotation.z = flap;
+        b.wR.rotation.z = -flap;
+      }
+      // Animate soaring alpine birds
+      for (let i = 0; i < livingBirds.length; i++) {
+        const bd = livingBirds[i];
+        const a = t * bd.speed + bd.phase;
+        const nx = bd.cx + Math.cos(a) * bd.radius;
+        const nz = bd.cz + Math.sin(a) * bd.radius;
+        const ny = bd.y + Math.sin(a * 2.0) * 1.4;
+        const dx = nx - bd.group.position.x, dz = nz - bd.group.position.z;
+        bd.group.position.set(nx, ny, nz);
+        if (dx * dx + dz * dz > 1e-6) bd.group.rotation.y = Math.atan2(dx, dz);
+        const glide = Math.sin(t * 2.6 + bd.flapOffset);
+        const wingAngle = glide > 0.35 ? Math.sin(t * 7.5 + bd.flapOffset) * 0.48 : 0.16;
+        bd.wL.rotation.z = wingAngle;
+        bd.wR.rotation.z = -wingAngle;
+      }
+      // Drift golden sun motes / Dusk fireflies
+      if (livingMotesPoints && livingMotesBasePos) {
+        const arr = livingMotesPoints.geometry.attributes.position.array;
+        const n = arr.length / 3;
+        for (let i = 0; i < n; i++) {
+          const bx = livingMotesBasePos[i * 3];
+          const by = livingMotesBasePos[i * 3 + 1];
+          const bz = livingMotesBasePos[i * 3 + 2];
+          arr[i * 3]     = bx + Math.sin(t * 0.45 + i * 1.7) * 1.3;
+          arr[i * 3 + 1] = by + Math.sin(t * 0.65 + i * 2.3) * 0.75;
+          arr[i * 3 + 2] = bz + Math.cos(t * 0.40 + i * 1.3) * 1.3;
+        }
+        livingMotesPoints.geometry.attributes.position.needsUpdate = true;
+      }
+      // Animate rising waterfall spray mist
+      if (waterfallSprayPoints && waterfallSprayData) {
+        const arr = waterfallSprayPoints.geometry.attributes.position.array;
+        for (let i = 0; i < waterfallSprayData.length; i++) {
+          const d = waterfallSprayData[i];
+          const p = (t * d.speed + d.phase) % 1.0;
+          arr[i * 3]     = d.cx + d.ox * (1.0 + p * 0.65) + Math.sin(t * 1.4 + i) * 0.25;
+          arr[i * 3 + 1] = d.baseY + p * 2.6;
+          arr[i * 3 + 2] = d.cz + d.oz * (1.0 + p * 0.65) + Math.cos(t * 1.2 + i) * 0.25;
+        }
+        waterfallSprayPoints.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+
+    // =========================================================================
     // 5A. PLAYABLE 3D MIRAMAGIA MAGE CHARACTER + ZQSD/WASD + BRIDGE WALKING!
     // =========================================================================
     let playerObj = null;
@@ -3740,11 +4265,19 @@
         scene.add(valleyRoot);
 
         // Apply CLEAN COHESIVE RPG ground texture (no baked 2D buildings/ghost shadows!) + micro-bump detail!
-        const valleyGroundTex = texLoader.load('./miramagia_valley_ground_clean.png');
+        let valleyReadyForLiving = false;
+        let waterfallCascadeMesh = null;
+        const valleyGroundTex = texLoader.load('./miramagia_valley_ground_clean.png', (tex) => {
+          if (valleyReadyForLiving) {
+            buildLivingZeldaValley(tex);
+            if (waterfallCascadeMesh) buildWaterfallSpray(waterfallCascadeMesh);
+          }
+        });
         valleyGroundTex.colorSpace = THREE.SRGBColorSpace;
         valleyGroundTex.flipY = false;
-        valleyGroundTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        valleyGroundTex.anisotropy = MAX_ANISO;
         const groundBumpTex = makeGroundBumpTex();
+        groundBumpTex.anisotropy = MAX_ANISO;
 
         valleyRoot.traverse((node) => {
           if (node.name && node.name.startsWith('Socket_')) {
@@ -3769,7 +4302,7 @@
                 bumpScale: 0.09,
                 roughness: 0.90,
                 metalness: 0.0,
-              }), false);
+              }), false, true);
             } else if (isMainBridge || isFootBridge) {
               walkableSurfaces.push(node);
               bridgeMeshes.add(node);
@@ -3778,13 +4311,13 @@
             } else if (n === 'Alpine_River_Water' || pn === 'Alpine_River_Water') {
               node.castShadow = false;
               const waterMat = new THREE.MeshStandardMaterial({
-                color: '#177e99',
-                roughness: 0.11,
-                metalness: 0.24,
-                envMapIntensity: 1.55,
+                color: '#1294ad',
+                roughness: 0.09,
+                metalness: 0.20,
+                envMapIntensity: 1.65,
               });
               waterMat.userData.__cineEnhanced = true;
-              waterMat.customProgramCacheKey = () => 'miramagia_alpine_water_v2';
+              waterMat.customProgramCacheKey = () => 'miramagia_alpine_water_v3';
               waterMat.onBeforeCompile = (shader) => {
                 shader.uniforms.uCineTime          = CINE_UNIFORMS.uTime;
                 shader.uniforms.uFogSunDir         = CINE_UNIFORMS.uSunDir;
@@ -3819,19 +4352,19 @@
                     '#include <opaque_fragment>',
                     `vec3 wPos = vCineWorldPos;
                     float wt = uCineTime;
-                    // Dual-layer flowing alpine stream ripples
+                    // Dual-layer flowing Zelda alpine stream ripples & stylized turquoise bands
                     float r1 = sin(wPos.x * 2.1 + wPos.z * 1.3 + wt * 2.4) * cos(wPos.z * 2.5 - wt * 1.9);
                     float r2 = sin(wPos.x * 4.7 - wPos.z * 3.8 + wt * 3.6) * 0.5;
-                    vec3 rippleN = normalize(vec3((r1 + r2) * 0.085, 1.0, (r1 - r2) * 0.085));
+                    vec3 rippleN = normalize(vec3((r1 + r2) * 0.09, 1.0, (r1 - r2) * 0.09));
                     vec3 wViewDir = normalize(cameraPosition - wPos);
-                    float fresnel = pow(1.0 - clamp(dot(wViewDir, rippleN), 0.0, 1.0), 3.6);
-                    vec3 skyRefl = mix(uSkyHorizon, uSkyTop, 0.35);
-                    // Crisp sun sparkle across the ripples
+                    float fresnel = pow(1.0 - clamp(dot(wViewDir, rippleN), 0.0, 1.0), 3.4);
+                    vec3 skyRefl = mix(uSkyHorizon, uSkyTop, 0.42);
+                    // Crisp sun sparkle + stylized white water foam crests
                     vec3 halfV = normalize(normalize(uFogSunDir) + wViewDir);
-                    float sunSpec = pow(max(dot(rippleN, halfV), 0.0), 140.0) * 1.85;
-                    float foamShimmer = smoothstep(0.55, 0.98, r1 * 0.5 + 0.5) * 0.06;
-                    outgoingLight = mix(outgoingLight * 0.88, skyRefl, clamp(fresnel * 0.72, 0.06, 0.78));
-                    outgoingLight += uFogSunCol * sunSpec + vec3(foamShimmer);
+                    float sunSpec = pow(max(dot(rippleN, halfV), 0.0), 120.0) * 2.2;
+                    float foamCrest = smoothstep(0.68, 0.94, r1 * 0.5 + 0.5 + r2 * 0.25) * 0.14;
+                    outgoingLight = mix(outgoingLight * 0.95, skyRefl, clamp(fresnel * 0.68, 0.08, 0.75));
+                    outgoingLight += uFogSunCol * sunSpec + vec3(foamCrest);
                     #include <opaque_fragment>`
                   )
                   .replace(
@@ -3853,6 +4386,38 @@
               node.material = waterMat;
             } else if (n === 'Waterfall_Cascade' || n.startsWith('Waterfall_Foam_')) {
               node.castShadow = false;
+              if (n === 'Waterfall_Cascade') {
+                waterfallCascadeMesh = node;
+                const wfMat = new THREE.MeshStandardMaterial({
+                  color: '#38bdf8',
+                  emissive: '#bae6fd',
+                  emissiveIntensity: 0.22,
+                  roughness: 0.18,
+                  metalness: 0.08,
+                  transparent: true,
+                  opacity: 0.92,
+                });
+                wfMat.userData.__cineEnhanced = true;
+                wfMat.customProgramCacheKey = () => 'miramagia_waterfall_v1';
+                wfMat.onBeforeCompile = (shader) => {
+                  shader.uniforms.uCineTime = CINE_UNIFORMS.uTime;
+                  shader.vertexShader = shader.vertexShader
+                    .replace('#include <common>', `#include <common>\nvarying vec3 vWfWp;`)
+                    .replace('#include <project_vertex>', `#include <project_vertex>\nvWfWp = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+                  shader.fragmentShader = shader.fragmentShader
+                    .replace('#include <common>', `#include <common>\nuniform float uCineTime;\nvarying vec3 vWfWp;`)
+                    .replace(
+                      '#include <opaque_fragment>',
+                      `float flow = vWfWp.y * 1.45 + uCineTime * 7.5;
+                      float streak1 = smoothstep(0.25, 0.92, sin(vWfWp.x * 4.5 + sin(flow * 0.5)) * 0.5 + 0.5);
+                      float streak2 = smoothstep(0.45, 0.96, sin(flow + vWfWp.x * 7.0) * 0.5 + 0.5);
+                      float foam = clamp(streak1 * 0.45 + streak2 * 0.55, 0.0, 1.0);
+                      outgoingLight = mix(outgoingLight, vec3(0.95, 0.99, 1.0), foam * 0.62);
+                      #include <opaque_fragment>`
+                    );
+                };
+                node.material = wfMat;
+              }
             }
             // Harmonize EVERY GLB mesh (City shops, roofs, ramparts, bridges, village houses, trees, farms)
             // with our unified hand-painted Miramagia PBR texture palette + triplanar UVs!
@@ -3880,8 +4445,13 @@
         spawnFarmClients();
         batchInstancedTrees(valleyRoot);
         buildCloudSea();
+        valleyReadyForLiving = true;
+        if (valleyGroundTex.image && valleyGroundTex.image.width > 0) {
+          buildLivingZeldaValley(valleyGroundTex);
+          if (waterfallCascadeMesh) buildWaterfallSpray(waterfallCascadeMesh);
+        }
 
-        // Apply RallyBench-style height fog + aerial sun scattering to remaining scene meshes
+        // Apply Zelda Switch 2 rim light + shadow bounce + anisotropy to remaining scene meshes
         scene.traverse((obj) => {
           if (!obj.isMesh || obj === skyDome) return;
           const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -5356,6 +5926,9 @@
         skyUniforms.uSunGlow.value = 1.45;
         CINE_UNIFORMS.uSunDir.value.copy(sunOffset).normalize();
         CINE_UNIFORMS.uSunColor.value.set('#ff9955');
+        CINE_UNIFORMS.uRimColor.value.set('#ffae66');
+        CINE_UNIFORMS.uRimStrength.value = 0.34;
+        CINE_UNIFORMS.uShadowBounce.value.set('#6354a8');
         CINE_UNIFORMS.uFogHeightBase.value = 2.6;
         CINE_UNIFORMS.uFogHeightFalloff.value = 0.085;
         CINE_UNIFORMS.uFogHeightStrength.value = 0.68;
@@ -5367,6 +5940,7 @@
         filmLensPass.uniforms.uSaturation.value = 1.04;
         scene.environmentIntensity = 0.52;
         rebuildSkyEnvironment();
+        if (livingMotesMat) { livingMotesMat.color.set('#b8ff6e'); livingMotesMat.size = 0.58; livingMotesMat.opacity = 0.92; }
         if (cloudPuffsGroup) cloudPuffsGroup.visible = true;
         if (cloudSeaMatTop) { cloudSeaMatTop.color.set('#f4b6a4'); cloudSeaMatTop.emissive.set('#6b3b6e'); }
         if (cloudSeaMatLow) { cloudSeaMatLow.color.set('#8f6999'); cloudSeaMatLow.emissive.set('#3b2754'); }
@@ -5387,6 +5961,9 @@
         skyUniforms.uSunGlow.value = 1.45;
         CINE_UNIFORMS.uSunDir.value.copy(sunOffset).normalize();
         CINE_UNIFORMS.uSunColor.value.set('#ffe89e');
+        CINE_UNIFORMS.uRimColor.value.set('#fff1bd');
+        CINE_UNIFORMS.uRimStrength.value = 0.24;
+        CINE_UNIFORMS.uShadowBounce.value.set('#5ca8ff');
         CINE_UNIFORMS.uFogHeightBase.value = 1.5;
         CINE_UNIFORMS.uFogHeightFalloff.value = 0.25;
         CINE_UNIFORMS.uFogHeightStrength.value = 0.0;
@@ -5398,6 +5975,7 @@
         filmLensPass.uniforms.uSaturation.value = 1.12;
         scene.environmentIntensity = 0.45;
         rebuildSkyEnvironment();
+        if (livingMotesMat) { livingMotesMat.color.set('#fff3b0'); livingMotesMat.size = 0.42; livingMotesMat.opacity = 0.62; }
         if (cloudPuffsGroup) cloudPuffsGroup.visible = false;
         if (cloudFloorMat)  { cloudFloorMat.color.set('#5a9644'); }
       }
@@ -5410,6 +5988,23 @@
         cinematicEnabled = !cinematicEnabled;
         btnCine.textContent = cinematicEnabled ? '✨ Cinématique : ON' : '✨ Cinématique : OFF';
         btnCine.style.color = cinematicEnabled ? '#a7f3d0' : '#cbd5e1';
+      };
+    }
+
+    const btnQuality = document.getElementById('btn-quality');
+    if (btnQuality) {
+      btnQuality.textContent = ultraQuality ? '🎮 Qualité : Ultra' : '🎮 Qualité : Haute';
+      btnQuality.onclick = () => {
+        closeHudMenus();
+        ultraQuality = !ultraQuality;
+        btnQuality.textContent = ultraQuality ? '🎮 Qualité : Ultra' : '🎮 Qualité : Haute';
+        btnQuality.style.color = ultraQuality ? '#fde68a' : '#cbd5e1';
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, ultraQuality ? 2 : 1.25));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        composer.setSize(window.innerWidth, window.innerHeight);
+        if (grassInstancedMesh) grassInstancedMesh.visible = true;
+        if (livingMotesPoints) livingMotesPoints.visible = ultraQuality;
+        if (waterfallSprayPoints) waterfallSprayPoints.visible = ultraQuality;
       };
     }
 
@@ -5684,8 +6279,9 @@
 
       controls.update();
 
-      // Tick RallyBench-inspired atmosphere, water ripples & foliage wind time
+      // Tick Zelda Switch 2 atmosphere, water ripples, foliage wind & living wildlife
       CINE_UNIFORMS.uTime.value = t;
+      updateLivingZeldaValley(t);
       skyDome.position.copy(camera.position);
 
       // Keep high-res crisp sun shadow frustum centered around view focus (quantized to prevent shimmer)
