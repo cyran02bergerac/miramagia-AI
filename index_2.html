@@ -2643,7 +2643,7 @@
     }
 
     function createStylizedGrassTuftGeo() {
-      // 3 crossed tapered grass blades in one lightweight BufferGeometry (9 triangles per tuft!)
+      // 3 crossed delicate low grass blades (soft, velvety, discreet meadow carpet!)
       const positions = [];
       const normals = [];
       const uvs = [];
@@ -2651,19 +2651,18 @@
       for (let b = 0; b < 3; b++) {
         const a = angles[b];
         const ca = Math.cos(a), sa = Math.sin(a);
-        const ox = (b - 1) * 0.055;
-        const oz = ((b % 2) - 0.5) * 0.055;
-        const hw = 0.075;
-        const mw = 0.042;
-        const h1 = 0.24;
-        const h2 = 0.46 + (b === 1 ? 0.08 : 0.0);
-        const lean = 0.075 * (b - 1);
+        const ox = (b - 1) * 0.045;
+        const oz = ((b % 2) - 0.5) * 0.045;
+        const hw = 0.058;
+        const mw = 0.032;
+        const h1 = 0.14;
+        const h2 = 0.25 + (b === 1 ? 0.05 : 0.0);
+        const lean = 0.055 * (b - 1);
         const p0 = [ox - ca * hw, 0.0, oz - sa * hw];
         const p1 = [ox + ca * hw, 0.0, oz + sa * hw];
         const p2 = [ox - ca * mw + lean * 0.4, h1, oz - sa * mw + lean * 0.2];
         const p3 = [ox + ca * mw + lean * 0.4, h1, oz + sa * mw + lean * 0.2];
         const p4 = [ox + lean, h2, oz + lean * 0.5];
-        // Bottom quad (2 tris) + Top tip tri
         const tris = [
           [p0, p1, p3, [0, 0], [1, 0], [1, 0.55]],
           [p0, p3, p2, [0, 0], [1, 0.55], [0, 0.55]],
@@ -2671,7 +2670,6 @@
         ];
         for (const [v0, v1, v2, uv0, uv1, uv2] of tris) {
           positions.push(...v0, ...v1, ...v2);
-          // Upward-biased smooth Zelda foliage normals (no dark harsh shading!)
           normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
           uvs.push(...uv0, ...uv1, ...uv2);
         }
@@ -2680,6 +2678,28 @@
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      return geo;
+    }
+
+    function createDaisyPetalGeo() {
+      // Delicate 5-petal white daisy bloom (flat-cupped star petals around a golden heart!)
+      const positions = [];
+      const normals = [];
+      for (let p = 0; p < 5; p++) {
+        const a = (p / 5) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const px = -sa, pz = ca;
+        const rIn = 0.28, rMid = 0.72, rOut = 1.0, w = 0.26;
+        const v0 = [ca * rIn, 0.02, sa * rIn];
+        const v1 = [ca * rMid + px * w, 0.06, sa * rMid + pz * w];
+        const v2 = [ca * rOut, 0.03, sa * rOut];
+        const v3 = [ca * rMid - px * w, 0.06, sa * rMid - pz * w];
+        positions.push(...v0, ...v1, ...v2, ...v0, ...v2, ...v3);
+        for (let k = 0; k < 6; k++) normals.push(0, 1, 0);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
       return geo;
     }
 
@@ -2736,24 +2756,29 @@
         const ray = new THREE.Raycaster();
         const down = new THREE.Vector3(0, -1, 0);
         const origin = new THREE.Vector3();
-        const maxGrass = ultraQuality ? 3200 : 1500;
-        const maxFlowers = ultraQuality ? 380 : 180;
-        const maxBushes = ultraQuality ? 230 : 110;
+        const maxGrass = ultraQuality ? 4600 : 2100;
+        const maxDaisies = ultraQuality ? 420 : 190;
+        const maxBushes = ultraQuality ? 75 : 38;
         const grassSpots = [];
-        const flowerSpots = [];
+        const daisySpots = [];
         const bushSpots = [];
 
-        const attempts = ultraQuality ? 9500 : 4800;
+        const attempts = ultraQuality ? 13500 : 6500;
         for (let i = 0; i < attempts && grassSpots.length < maxGrass; i++) {
           const x = (rand() - 0.5) * 144;
           const z = -54 + rand() * 116;
-          if (isPointInsideCollider(x, z, 0.75)) continue;
+          if (isPointInsideCollider(x, z, 0.72)) continue;
           let onFarmPlot = false;
           for (let f = 0; f < farmClearCenters.length; f++) {
             const fc = farmClearCenters[f];
             if (Math.abs(x - fc.x) < 6.4 && Math.abs(z - fc.z) < 6.4) { onFarmPlot = true; break; }
           }
           if (onFarmPlot) continue;
+
+          // Organic density modulation (natural soft clumps & calmer breathing zones — never a uniform grid!)
+          const organicWave = Math.sin(x * 0.095 + Math.cos(z * 0.085) * 1.6) * Math.cos(z * 0.105 - Math.sin(x * 0.075) * 1.4);
+          const densityProb = 0.42 + (organicWave * 0.5 + 0.5) * 0.55;
+          if (rand() > densityProb) continue;
 
           origin.set(x, 34, z);
           ray.set(origin, down);
@@ -2771,39 +2796,49 @@
             const py = Math.min(sampleRes - 1, Math.floor(v * sampleRes));
             const idx = (py * sampleRes + px) * 4;
             r = imgData[idx]; g = imgData[idx + 1]; b = imgData[idx + 2];
-            // Only spawn grass on green meadow pixels (never on stone roads, dirt paths, or sand!)
-            if (!(g > r + 8 && g > b + 14 && g > 68)) continue;
+            // Only spawn grass on green meadow pixels (never on beaten earth paths, cobbles, or sand!)
+            if (!(g > r + 10 && g > b + 15 && g > 68)) continue;
           }
 
           grassSpots.push({
-            x, y: h.point.y - 0.02, z,
+            x, y: h.point.y - 0.015, z,
             rot: rand() * Math.PI * 2,
-            sx: 0.78 + rand() * 0.65,
-            sy: 0.68 + rand() * 0.75,
+            sx: 0.72 + rand() * 0.52,
+            sy: 0.62 + rand() * 0.55,
             r, g, b
           });
-          if (flowerSpots.length < maxFlowers && rand() < 0.13) {
-            flowerSpots.push({
-              x: x + (rand() - 0.5) * 0.35,
-              y: h.point.y + 0.16 + rand() * 0.14,
-              z: z + (rand() - 0.5) * 0.35,
-              s: 0.085 + rand() * 0.065,
-              rot: rand() * Math.PI * 2
-            });
+
+          // Delicate white daisies grouped in natural little bouquets of 2-4 blooms!
+          if (daisySpots.length < maxDaisies && rand() < 0.036) {
+            const bouquetCount = 2 + Math.floor(rand() * 3);
+            for (let d = 0; d < bouquetCount && daisySpots.length < maxDaisies; d++) {
+              const ang = rand() * Math.PI * 2;
+              const dist = d === 0 ? 0 : (0.16 + rand() * 0.36);
+              daisySpots.push({
+                x: x + Math.cos(ang) * dist,
+                y: h.point.y + 0.10 + rand() * 0.08,
+                z: z + Math.sin(ang) * dist,
+                s: 0.095 + rand() * 0.055,
+                rot: rand() * Math.PI * 2,
+                tiltX: (rand() - 0.5) * 0.28,
+                tiltZ: (rand() - 0.5) * 0.28
+              });
+            }
           }
-          // Reference signature coral-red, vermilion-orange & marigold bushes tucked along meadows & near cottages!
-          if (bushSpots.length < maxBushes && rand() < 0.075 && !isPointInsideCollider(x, z, 1.45)) {
+
+          // Subtle, natural soft bushes tucked discreetly in meadows & near cottages/rocks
+          if (bushSpots.length < maxBushes && rand() < 0.032 && !isPointInsideCollider(x, z, 1.55)) {
             let tooClose = false;
             for (let bIdx = 0; bIdx < bushSpots.length; bIdx++) {
               const bs = bushSpots[bIdx];
               const dx = bs.x - x, dz = bs.z - z;
-              if (dx * dx + dz * dz < 9.5) { tooClose = true; break; }
+              if (dx * dx + dz * dz < 18.0) { tooClose = true; break; }
             }
             if (!tooClose) {
               bushSpots.push({
                 x, y: h.point.y - 0.04, z,
-                s: 0.52 + rand() * 0.58,
-                sy: 0.44 + rand() * 0.42,
+                s: 0.38 + rand() * 0.34,
+                sy: 0.32 + rand() * 0.26,
                 rot: rand() * Math.PI * 2,
                 colorIdx: Math.floor(rand() * 100)
               });
@@ -2815,12 +2850,12 @@
           const grassGeo = createStylizedGrassTuftGeo();
           const grassMat = new THREE.MeshStandardMaterial({
             color: '#ffffff',
-            roughness: 0.84,
+            roughness: 0.88,
             metalness: 0.0,
             side: THREE.DoubleSide,
           });
           grassMat.userData.__cineEnhanced = true;
-          grassMat.customProgramCacheKey = () => 'miramagia_zelda_grass_v2';
+          grassMat.customProgramCacheKey = () => 'miramagia_soft_carpet_grass_v3';
           grassMat.onBeforeCompile = (shader) => {
             shader.uniforms.uCineTime = CINE_UNIFORMS.uTime;
             shader.uniforms.uFogSunDir = CINE_UNIFORMS.uSunDir;
@@ -2838,9 +2873,9 @@
                 `#include <begin_vertex>
                 vGrassTip = clamp(uv.y, 0.0, 1.0);
                 vec4 gWp = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
-                // Rolling Hyrule Field wind waves across the valley!
-                float gust = sin(uCineTime * 2.15 + gWp.x * 0.15 + gWp.z * 0.12) * 0.13
-                           + cos(uCineTime * 3.4 - gWp.x * 0.31 + gWp.z * 0.24) * 0.05;
+                // Gentle velvety breeze ripple across the soft meadow carpet
+                float gust = sin(uCineTime * 1.85 + gWp.x * 0.14 + gWp.z * 0.11) * 0.075
+                           + cos(uCineTime * 2.9 - gWp.x * 0.28 + gWp.z * 0.22) * 0.028;
                 float bend = vGrassTip * vGrassTip;
                 transformed.x += gust * bend;
                 transformed.z += gust * 0.65 * bend;
@@ -2858,15 +2893,15 @@
               .replace(
                 '#include <color_fragment>',
                 `#include <color_fragment>
-                // Seamless root grounding -> sun-kissed chartreuse-gold tips matching reference!
-                diffuseColor.rgb *= mix(0.78, 1.28, vGrassTip);
-                diffuseColor.rgb += vec3(0.10, 0.11, -0.02) * vGrassTip;`
+                // Seamless, discreet velvety blend into the meadow ground underneath
+                diffuseColor.rgb *= mix(0.88, 1.12, vGrassTip);
+                diffuseColor.rgb += vec3(0.04, 0.05, 0.0) * vGrassTip;`
               )
               .replace(
                 '#include <opaque_fragment>',
                 `vec3 gView = normalize(cameraPosition - vGrassWp);
-                float gBack = pow(clamp(dot(gView, -normalize(uFogSunDir)), 0.0, 1.0), 2.8);
-                outgoingLight += diffuseColor.rgb * uFogSunCol * gBack * 0.42 * vGrassTip;
+                float gBack = pow(clamp(dot(gView, -normalize(uFogSunDir)), 0.0, 1.0), 3.0);
+                outgoingLight += diffuseColor.rgb * uFogSunCol * gBack * 0.26 * vGrassTip;
                 #include <opaque_fragment>`
               );
           };
@@ -2882,9 +2917,9 @@
             dummy.updateMatrix();
             grassInstancedMesh.setMatrixAt(i, dummy.matrix);
             tmpCol.setRGB(
-              Math.min(1, (s.r / 255) * 1.12),
-              Math.min(1, (s.g / 255) * 1.14),
-              Math.min(1, (s.b / 255) * 0.90)
+              Math.min(1, (s.r / 255) * 1.04),
+              Math.min(1, (s.g / 255) * 1.06),
+              Math.min(1, (s.b / 255) * 0.96)
             );
             grassInstancedMesh.setColorAt(i, tmpCol);
           }
@@ -2895,32 +2930,40 @@
           livingValleyGroup.add(grassInstancedMesh);
         }
 
-        if (flowerSpots.length > 0) {
-          const flGeo = new THREE.DodecahedronGeometry(1.0, 0);
-          const flMat = new THREE.MeshStandardMaterial({
-            color: '#ffffff', roughness: 0.65, metalness: 0.0, emissive: '#fff4c2', emissiveIntensity: 0.08
+        // Delicate 5-petal white daisies with warm golden centers in natural bouquets!
+        if (daisySpots.length > 0) {
+          const petalGeo = createDaisyPetalGeo();
+          const petalMat = new THREE.MeshStandardMaterial({
+            color: '#fffef8', roughness: 0.72, metalness: 0.0, side: THREE.DoubleSide
           });
-          enhanceMaterialCinematic(flMat, false);
-          flowerInstancedMesh = new THREE.InstancedMesh(flGeo, flMat, flowerSpots.length);
+          enhanceMaterialCinematic(petalMat, false);
+          const centerGeo = new THREE.SphereGeometry(0.32, 6, 5);
+          const centerMat = new THREE.MeshStandardMaterial({
+            color: '#facc15', emissive: '#eab308', emissiveIntensity: 0.14, roughness: 0.65
+          });
+          enhanceMaterialCinematic(centerMat, false);
+
+          flowerInstancedMesh = new THREE.InstancedMesh(petalGeo, petalMat, daisySpots.length);
+          const daisyCenterMesh = new THREE.InstancedMesh(centerGeo, centerMat, daisySpots.length);
           const dummy = new THREE.Object3D();
-          const palette = ['#ffffff', '#fde047', '#f06449', '#60a5fa', '#fbbf24', '#fb7185'];
-          const tmpCol = new THREE.Color();
-          for (let i = 0; i < flowerSpots.length; i++) {
-            const f = flowerSpots[i];
+          for (let i = 0; i < daisySpots.length; i++) {
+            const f = daisySpots[i];
             dummy.position.set(f.x, f.y, f.z);
-            dummy.rotation.set(0, f.rot, 0);
-            dummy.scale.set(f.s, f.s * 0.58, f.s);
+            dummy.rotation.set(f.tiltX, f.rot, f.tiltZ);
+            dummy.scale.set(f.s, f.s, f.s);
             dummy.updateMatrix();
             flowerInstancedMesh.setMatrixAt(i, dummy.matrix);
-            tmpCol.set(palette[i % palette.length]);
-            flowerInstancedMesh.setColorAt(i, tmpCol);
+            dummy.position.set(f.x, f.y + f.s * 0.06, f.z);
+            dummy.scale.set(f.s, f.s * 0.62, f.s);
+            dummy.updateMatrix();
+            daisyCenterMesh.setMatrixAt(i, dummy.matrix);
           }
           flowerInstancedMesh.instanceMatrix.needsUpdate = true;
-          if (flowerInstancedMesh.instanceColor) flowerInstancedMesh.instanceColor.needsUpdate = true;
-          livingValleyGroup.add(flowerInstancedMesh);
+          daisyCenterMesh.instanceMatrix.needsUpdate = true;
+          livingValleyGroup.add(flowerInstancedMesh, daisyCenterMesh);
         }
 
-        // Sculpted Fluffy Coral-Red, Autumn-Orange & Marigold Flowering Bushes (exact reference color pops!)
+        // Subtle, soft natural bushes (mostly lush meadow sage-greens with rare warm pastel-coral touches)
         if (bushSpots.length > 0) {
           const puffOffsets = [
             [0.0, 0.52, 0.0, 0.72],
@@ -2940,7 +2983,6 @@
               const vy = bp[k + 1] * rad * 0.84 + oy;
               const vz = bp[k + 2] * rad + oz;
               mergedPos.push(vx, vy, vz);
-              // Smooth Zelda-style transferred dome normals -> soft painterly sunlit bush shading!
               vTmp.set(vx, vy * 1.25 + 0.45, vz).normalize();
               mergedNorm.push(vTmp.x, vTmp.y, vTmp.z);
             }
@@ -2949,18 +2991,17 @@
           bushGeo.setAttribute('position', new THREE.Float32BufferAttribute(mergedPos, 3));
           bushGeo.setAttribute('normal', new THREE.Float32BufferAttribute(mergedNorm, 3));
           const bushMat = new THREE.MeshStandardMaterial({
-            color: '#ffffff', roughness: 0.86, metalness: 0.0
+            color: '#ffffff', roughness: 0.88, metalness: 0.0
           });
           enhanceMaterialCinematic(bushMat, true);
           const bushInstancedMesh = new THREE.InstancedMesh(bushGeo, bushMat, bushSpots.length);
           const dummy = new THREE.Object3D();
           const bushPalette = [
-            '#e65539', // signature coral-red
-            '#f0743e', // sunlit vermilion-orange
-            '#d94832', // rich autumn crimson-coral
-            '#f2b238', // warm marigold gold
-            '#eb6848', // warm coral-peach
-            '#4f8a3c', // lush sunlit meadow shrub
+            '#548a3e', // soft lush meadow green
+            '#689c48', // sunlit sage green
+            '#447534', // deep forest shrub
+            '#d97b62', // soft muted coral-terracotta accent
+            '#e8b45c', // soft warm ochre-marigold accent
           ];
           const tmpCol = new THREE.Color();
           for (let i = 0; i < bushSpots.length; i++) {
@@ -2970,8 +3011,8 @@
             dummy.scale.set(b.s, b.sy, b.s);
             dummy.updateMatrix();
             bushInstancedMesh.setMatrixAt(i, dummy.matrix);
-            // Weight 75% toward coral/orange/marigold accents, 25% lush green shrubs
-            const ci = (b.colorIdx < 75) ? (b.colorIdx % 5) : 5;
+            // 70% soft natural greens, 30% gentle warm accents
+            const ci = (b.colorIdx < 70) ? (b.colorIdx % 3) : (3 + (b.colorIdx % 2));
             tmpCol.set(bushPalette[ci]);
             bushInstancedMesh.setColorAt(i, tmpCol);
           }
